@@ -649,6 +649,51 @@ msgstr "nur Treffer"
 msgid "off"
 msgstr "aus"
 
+msgid "Set up piano"
+msgstr "Klavier einrichten"
+
+msgid "Your piano"
+msgstr "Dein Klavier"
+
+msgid "No piano connected. Plug it in with a USB cable and switch it on."
+msgstr "Kein Klavier verbunden. Schließ es per USB-Kabel an und schalte es ein."
+
+msgid "%d keys, has its own sound."
+msgstr "%d Tasten, klingt selbst."
+
+msgid "%d keys, no sound of its own: KeySight plays the piano."
+msgstr "%d Tasten, kein eigener Ton: KeySight spielt den Klavierklang."
+
+msgid "That's right"
+msgstr "Stimmt"
+
+msgid "Change"
+msgstr "Ändern"
+
+msgid "%s is connected.\nPress the lowest key, on the far left."
+msgstr "%s ist verbunden.\nDrücke die tiefste Taste, ganz links."
+
+msgid "It has 88 keys"
+msgstr "Es hat 88 Tasten"
+
+msgid "Now press the highest key, on the far right."
+msgstr "Drücke jetzt die höchste Taste, ganz rechts."
+
+msgid "Start again"
+msgstr "Von vorn"
+
+msgid "%d keys. Now press a few keys:\ndo you hear the piano itself?"
+msgstr "%d Tasten. Drücke jetzt ein paar Tasten:\nHörst du das Klavier selbst?"
+
+msgid "Yes, I hear it"
+msgstr "Ja, ich höre es"
+
+msgid "No, KeySight should play"
+msgstr "Nein, KeySight soll spielen"
+
+msgid "That doesn't fit. Press the lowest key again, on the far left."
+msgstr "Das passt nicht. Drücke noch einmal die tiefste Taste, ganz links."
+
 msgid "PAUSE"
 msgstr "PAUSE"
 
@@ -696,6 +741,9 @@ msgstr "Streng"
 
 msgid "Loop"
 msgstr "Schleife"
+
+msgid "THAT'S RIGHT"
+msgstr "STIMMT"
 
 msgid "STYLE"
 msgstr "SPIELART"

@@ -1,6 +1,6 @@
 class_name PianoKeyboard
 extends Node3D
-## Virtual 88-key keyboard at real size (A0 = MIDI 21 to C8 = MIDI 108).
+## Virtual keyboard at real size, normally 88 keys (A0 = MIDI 21 to C8 = MIDI 108).
 ##
 ## Local axes: +X runs from low to high, -Z points from the front edge of the
 ## keys to the back (away from the player), +Y is up.
@@ -12,8 +12,9 @@ extends Node3D
 ##   2. flash (hit/wrong)         -> short colour that fades out
 ##   3. hint (note is coming)     -> colour of the note, strength 0..1
 
-const LOWEST_NOTE := 21
-const HIGHEST_NOTE := 108
+## The keys of the connected piano: 88 unless set_range() says something else.
+static var lowest := 21
+static var highest := 108
 
 # Standard dimensions of an acoustic/digital keyboard, in metres.
 const WHITE_WIDTH := 0.0235
@@ -58,6 +59,22 @@ func _ready() -> void:
 	_build()
 
 
+## Another number of keys: build them again.
+func set_range(low: int, high: int) -> void:
+	if low == lowest and high == highest:
+		return
+	lowest = low
+	highest = high
+	for n: int in _keys:
+		_keys[n].queue_free()
+	for n: int in _covers:
+		_covers[n].queue_free()
+	for d: Dictionary in [_keys, _covers, _materials, _base_y, _pressed, _flash, _hint, _dirty]:
+		d.clear()
+	_build()
+	_dirty_all()
+
+
 ## A white key has the shape of a real one: narrow between the black keys.
 static func white_mesh(note: int) -> ArrayMesh:
 	var x := key_center_x(note)
@@ -65,9 +82,9 @@ static func white_mesh(note: int) -> ArrayMesh:
 	var right := -left
 	var back_left := left
 	var back_right := right
-	if note > LOWEST_NOTE and is_black(note - 1):
+	if note > lowest and is_black(note - 1):
 		back_left = maxf(left, key_center_x(note - 1) + BLACK_WIDTH / 2.0 + 0.0015 - x)
-	if note < HIGHEST_NOTE and is_black(note + 1):
+	if note < highest and is_black(note + 1):
 		back_right = minf(right, key_center_x(note + 1) - BLACK_WIDTH / 2.0 - 0.0015 - x)
 	var front_length := WHITE_LENGTH - BLACK_LENGTH - 0.0015
 	var z0 := WHITE_LENGTH / 2.0
@@ -116,7 +133,7 @@ static func is_black(note: int) -> bool:
 ## X position of the centre of a key, measured from the left edge of A0.
 static func key_center_x(note: int) -> float:
 	var whites_before := 0
-	for n in range(LOWEST_NOTE, note):
+	for n in range(lowest, note):
 		if not is_black(n):
 			whites_before += 1
 	if not is_black(note):
@@ -126,7 +143,7 @@ static func key_center_x(note: int) -> float:
 
 static func white_key_count() -> int:
 	var c := 0
-	for n in range(LOWEST_NOTE, HIGHEST_NOTE + 1):
+	for n in range(lowest, highest + 1):
 		if not is_black(n):
 			c += 1
 	return c
@@ -152,7 +169,7 @@ func note_at(from: Vector3, dir: Vector3) -> int:
 		var p := o + d * ((top - o.y) / d.y)
 		if p.z < -WHITE_LENGTH or p.z > (-(WHITE_LENGTH - BLACK_LENGTH) if black else 0.0):
 			continue
-		for note in range(LOWEST_NOTE, HIGHEST_NOTE + 1):
+		for note in range(lowest, highest + 1):
 			if is_black(note) == black and absf(p.x - local_x(note)) <= key_width(note) / 2.0:
 				return note
 	return -1
@@ -170,7 +187,7 @@ static func key_width(note: int) -> float:
 func _build() -> void:
 	total_width = nominal_width()
 	var half := total_width / 2.0
-	for note in range(LOWEST_NOTE, HIGHEST_NOTE + 1):
+	for note in range(lowest, highest + 1):
 		var black := is_black(note)
 		var mesh: Mesh
 		var mat := StandardMaterial3D.new()

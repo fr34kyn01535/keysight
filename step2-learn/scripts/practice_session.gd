@@ -65,7 +65,7 @@ func load_song(s: MidiSong) -> void:
 	max_note_len = 0.0
 	for n in s.notes:
 		var p: int = n["pitch"]
-		if p < PianoKeyboard.LOWEST_NOTE or p > PianoKeyboard.HIGHEST_NOTE:
+		if p < PianoKeyboard.lowest or p > PianoKeyboard.highest:
 			continue
 		var c: Dictionary = n.duplicate()
 		notes.append(c)

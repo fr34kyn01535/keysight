@@ -23,6 +23,7 @@ func _ready() -> void:
 	_test_input()
 	_test_key_shape()
 	_test_key_nav()
+	_test_devices()
 	_test_modifiers()
 	await _test_page_sizes()
 	_test_variants()
@@ -460,6 +461,38 @@ func _test_key_nav() -> void:
 	nav.pressed.connect(func(w: String) -> void: got.append(w))
 	_check(nav.note_on(60) and not nav.note_on(61) and got == ["middle"], "only marked keys do something")
 	nav.free()
+
+
+func _test_devices() -> void:
+	print("-- which piano")
+	var file := "user://selftest_pianos.cfg"
+	DirAccess.remove_absolute(file)
+	_check(PianoDevices.id_of("SL STUDIO MIDI 1") == "SL STUDIO" and PianoDevices.id_of("CLP-230") == "CLP-230", "one name for all ports of a piano")
+	var known := PianoDevices.profile("SL STUDIO MIDI 1", file)
+	_check(known["high"] - known["low"] == 87 and not known["own_sound"] and not known["confirmed"], "SL88 is known, but asks once")
+	_check(PianoDevices.profile("Something New", file).is_empty(), "a new one is unknown")
+	PianoDevices.save("Something New MIDI 1", {"title": "Something New", "low": 36, "high": 96, "own_sound": true}, file)
+	var again := PianoDevices.profile("Something New MIDI 2", file)
+	_check(again["confirmed"] and again["low"] == 36 and again["high"] == 96 and again["own_sound"], "remembered next time")
+	DirAccess.remove_absolute(file)
+	_check(PianoDevices.plausible(36, 96) and not PianoDevices.plausible(60, 62) and not PianoDevices.plausible(37, 96), "nonsense is refused")
+	var kb := PianoKeyboard.new()
+	add_child(kb)
+	kb.set_range(36, 96)
+	KeyNav.update_pause_keys()
+	var nav := KeyNav.new()
+	add_child(nav)
+	nav.show_groups([["A", "", true, [[-14, "", "first"], [0, "", "middle"], [14, "", "last"]]], ["B", "", "on", [[22, "", "too far"]]]])
+	_check(kb._keys.size() == 61 and is_equal_approx(kb.total_width, 36 * PianoKeyboard.WHITE_WIDTH) and KeyNav.PAUSE_KEYS == [36, 38], "61 keys: smaller keyboard")
+	_check(nav.keys == {36: "first", 60: "middle", 84: "last"}, "keys that operate the menu are around the middle C")
+	var got := []
+	nav.pressed.connect(func(w: String) -> void: got.append(w))
+	_check(nav.note_on(60) and not nav.note_on(61) and got == ["middle"], "only marked keys do something")
+	kb.set_range(21, 108)
+	KeyNav.update_pause_keys()
+	_check(kb._keys.size() == 88 and KeyNav.PAUSE_KEYS == [21, 23] and KeyNav.middle() == 60, "and back to 88")
+	nav.free()
+	kb.free()
 
 
 func _test_key_visibility() -> void:

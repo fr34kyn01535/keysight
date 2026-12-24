@@ -649,6 +649,51 @@ msgstr "alleen verlicht"
 msgid "off"
 msgstr "uit"
 
+msgid "Set up piano"
+msgstr "Piano instellen"
+
+msgid "Your piano"
+msgstr "Je piano"
+
+msgid "No piano connected. Plug it in with a USB cable and switch it on."
+msgstr "Geen piano verbonden. Sluit hem aan met een USB-kabel en zet hem aan."
+
+msgid "%d keys, has its own sound."
+msgstr "%d toetsen, heeft eigen geluid."
+
+msgid "%d keys, no sound of its own: KeySight plays the piano."
+msgstr "%d toetsen, geen eigen geluid: KeySight speelt de pianoklank."
+
+msgid "That's right"
+msgstr "Klopt"
+
+msgid "Change"
+msgstr "Wijzigen"
+
+msgid "%s is connected.\nPress the lowest key, on the far left."
+msgstr "%s is verbonden.\nDruk op de laagste toets, helemaal links."
+
+msgid "It has 88 keys"
+msgstr "Hij heeft 88 toetsen"
+
+msgid "Now press the highest key, on the far right."
+msgstr "Druk nu op de hoogste toets, helemaal rechts."
+
+msgid "Start again"
+msgstr "Opnieuw"
+
+msgid "%d keys. Now press a few keys:\ndo you hear the piano itself?"
+msgstr "%d toetsen. Druk nu op een paar toetsen:\nhoor je de piano zelf?"
+
+msgid "Yes, I hear it"
+msgstr "Ja, ik hoor hem"
+
+msgid "No, KeySight should play"
+msgstr "Nee, KeySight moet spelen"
+
+msgid "That doesn't fit. Press the lowest key again, on the far left."
+msgstr "Dat klopt niet. Druk nog eens op de laagste toets, helemaal links."
+
 msgid "PAUSE"
 msgstr "PAUZE"
 
@@ -696,6 +741,9 @@ msgstr "Streng"
 
 msgid "Loop"
 msgstr "Herhalen"
+
+msgid "THAT'S RIGHT"
+msgstr "KLOPT"
 
 msgid "STYLE"
 msgstr "STIJL"

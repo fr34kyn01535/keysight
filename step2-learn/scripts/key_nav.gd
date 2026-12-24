@@ -26,7 +26,7 @@ func _init() -> void:
 
 
 static func update_pause_keys() -> void:
-	PAUSE_KEYS = [PianoKeyboard.LOWEST_NOTE, white_from(PianoKeyboard.LOWEST_NOTE, 1)]
+	PAUSE_KEYS = [PianoKeyboard.lowest, white_from(PianoKeyboard.lowest, 1)]
 
 
 ## The white key so many white keys further.
@@ -40,7 +40,7 @@ static func white_from(note: int, steps: int) -> int:
 
 ## The C closest to the middle of this keyboard.
 static func middle() -> int:
-	return floori(((PianoKeyboard.LOWEST_NOTE + PianoKeyboard.HIGHEST_NOTE) / 2.0 + 5.5) / 12.0) * 12
+	return floori(((PianoKeyboard.lowest + PianoKeyboard.highest) / 2.0 + 5.5) / 12.0) * 12
 
 
 ## Shows these groups (those this keyboard has keys for). The style is true for the main
@@ -77,7 +77,7 @@ func show_groups(groups: Array) -> void:
 
 func _exists(steps: int) -> bool:
 	var note := white_from(middle(), steps)
-	return note >= PianoKeyboard.LOWEST_NOTE and note <= PianoKeyboard.HIGHEST_NOTE
+	return note >= PianoKeyboard.lowest and note <= PianoKeyboard.highest
 
 
 func _plate(x: float, color: Color) -> void:

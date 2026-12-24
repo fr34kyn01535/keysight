@@ -650,6 +650,51 @@ msgstr ""
 msgid "off"
 msgstr ""
 
+msgid "Set up piano"
+msgstr ""
+
+msgid "Your piano"
+msgstr ""
+
+msgid "No piano connected. Plug it in with a USB cable and switch it on."
+msgstr ""
+
+msgid "%d keys, has its own sound."
+msgstr ""
+
+msgid "%d keys, no sound of its own: KeySight plays the piano."
+msgstr ""
+
+msgid "That's right"
+msgstr ""
+
+msgid "Change"
+msgstr ""
+
+msgid "%s is connected.\nPress the lowest key, on the far left."
+msgstr ""
+
+msgid "It has 88 keys"
+msgstr ""
+
+msgid "Now press the highest key, on the far right."
+msgstr ""
+
+msgid "Start again"
+msgstr ""
+
+msgid "%d keys. Now press a few keys:\ndo you hear the piano itself?"
+msgstr ""
+
+msgid "Yes, I hear it"
+msgstr ""
+
+msgid "No, KeySight should play"
+msgstr ""
+
+msgid "That doesn't fit. Press the lowest key again, on the far left."
+msgstr ""
+
 msgid "PAUSE"
 msgstr ""
 
@@ -696,6 +741,9 @@ msgid "Strict"
 msgstr ""
 
 msgid "Loop"
+msgstr ""
+
+msgid "THAT'S RIGHT"
 msgstr ""
 
 msgid "STYLE"

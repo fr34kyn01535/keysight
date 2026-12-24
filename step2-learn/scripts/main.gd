@@ -140,6 +140,8 @@ func _ready() -> void:
 	_refresh_diagnostics()
 	_save_diagnostics()
 	_set_state("menu")
+	if xr_active or not midi.devices.is_empty():
+		_next_step()
 	if "--demo" in args:
 		_demo = true
 		_log("[demo] plays the song by itself, with small mistakes")
@@ -607,10 +609,98 @@ func _maybe_report_partial() -> void:
 # ---------------------------------------------------------------- input
 
 func _on_devices_changed(devices: PackedStringArray) -> void:
-	if not _sound_chosen:
-		piano.enabled = PianoSound.needs_sound(devices)
+	if not devices.is_empty():
+		_use_device(PianoDevices.profile(devices[0]))
 	_refresh_diagnostics()
 	_refresh_options()
+	if is_node_ready() and ui_state in ["menu", "calib"] and calibrator.samples.is_empty() and not fine_tune:   # plugged in later
+		_next_step()
+
+
+# ---------------------------------------------------------------- steps after the start
+# 1. which piano is it (once per piano), 2. where is it, then the menu.
+
+var _placed := false             # the place is known since the start
+var _device := {}                # being set up: {"stage", "low", "high", "sound_before"}
+
+
+func _use_device(p: Dictionary) -> void:
+	if p.is_empty():
+		return
+	if not _sound_chosen:
+		piano.enabled = not p["own_sound"]
+	if p["low"] != PianoKeyboard.lowest or p["high"] != PianoKeyboard.highest:
+		keyboard.set_range(p["low"], p["high"])
+		highway.keys_changed()
+		KeyNav.update_pause_keys()
+		key_nav.show_groups([])
+		_select_song(song_index)   # leaves out notes this piano doesn't have
+
+
+func _next_step() -> void:
+	if not midi.devices.is_empty():
+		var p := PianoDevices.profile(midi.devices[0])
+		if not p.get("confirmed", false):
+			_device_step("known" if not p.is_empty() else "low")
+			return
+	if xr_active and not _placed:
+		_start_calibration()
+	elif ui_state in ["step", "calib"]:
+		_set_state("menu")
+
+
+func _device_step(stage: String) -> void:
+	calibrating = false
+	if midi.devices.is_empty():
+		_set_state("step")
+		ui.show_step("Your piano", "No piano connected. Plug it in with a USB cable and switch it on.", [["Back", "back"]])
+		return
+	var p := PianoDevices.profile(midi.devices[0])
+	if _device.has("sound_before"):
+		piano.enabled = _device["sound_before"]
+		_device.erase("sound_before")
+	_device["stage"] = stage
+	_set_state("step")
+	match stage:
+		"known":
+			ui.show_step(p["title"], (tr("%d keys, has its own sound.") if p["own_sound"] else tr("%d keys, no sound of its own: KeySight plays the piano.")) % (p["high"] - p["low"] + 1),
+				[["That's right", "device_ok"], ["Change", "device_edit"]])
+		"low":
+			ui.show_step("Your piano", tr("%s is connected.\nPress the lowest key, on the far left.") % PianoDevices.id_of(midi.devices[0]), [["It has 88 keys", "device_88"]])
+		"high":
+			ui.show_step("Your piano", "Now press the highest key, on the far right.", [["Start again", "device_edit"]])
+		"sound":
+			_device["sound_before"] = piano.enabled
+			piano.enabled = false
+			ui.show_step("Your piano", tr("%d keys. Now press a few keys:\ndo you hear the piano itself?") % (_device["high"] - _device["low"] + 1),
+				[["Yes, I hear it", "device_sound", true], ["No, KeySight should play", "device_sound", false], ["Start again", "device_edit"]])
+
+
+func _device_note(note: int) -> void:
+	keyboard.set_key(note, true)
+	match _device.get("stage", ""):
+		"low":
+			_device["low"] = note
+			_device_step("high")
+		"high":
+			if PianoDevices.plausible(_device["low"], note):
+				_device["high"] = note
+				_device_step("sound")
+			else:
+				ui.show_step("Your piano", "That doesn't fit. Press the lowest key again, on the far left.", [["It has 88 keys", "device_88"]])
+				_device["stage"] = "low"
+
+
+func _device_done(p: Dictionary) -> void:
+	PianoDevices.save(midi.devices[0], p)
+	_log("[piano] %s: keys %d to %d, own sound %s" % [PianoDevices.id_of(midi.devices[0]), p["low"], p["high"], p["own_sound"]])
+	_sound_chosen = false   # what was just said counts
+	_use_device(p)
+	_sound_chosen = true
+	_device = {}
+	_save_settings()
+	_refresh_options()
+	_next_step()
 
 
 var key_nav: KeyNav
@@ -625,6 +715,10 @@ var _paused_by_keys := false
 
 func _on_note_on(note: int, vel: int, _ch: int) -> void:
 	_nav_quiet = 0.0
+	if ui_state == "step":
+		if not key_nav.note_on(note):
+			_device_note(note)
+		return
 	if calibrating:
 		keyboard.set_key(note, true, vel)
 		_calibration_sample(note)
@@ -713,6 +807,8 @@ func _nav_groups() -> Array:
 			value = "one hand only"
 		mods_right.append([MOD_SHORT[m], value, "on" if on else false, [[9 + m * 3, "", "mod_" + MOD_IDS[m]]]])
 	match ui_state:
+		"step":
+			return [["THAT'S RIGHT", "", true, [[0, "", "device_ok"]]]] if _device.get("stage", "") == "known" else []
 		"menu":
 			return [["CATEGORY", category if category != "" else "All", false, [[-21, "", "next_category"]]], length_key, level_key, speed, hand,
 				["SONG", "", false, [[-5, "<", "song_back"], [-4, ">", "song_next"]]], ["START", "", true, [[0, "", "restart"]]],
@@ -957,6 +1053,15 @@ func _on_ui(id: String, arg: Variant) -> void:
 			_set_state("diag")
 		"back": _set_state("menu")
 		"calib": _start_calibration()
+		"device_edit": _device_step("low")
+		"device_ok": _device_done(PianoDevices.profile(midi.devices[0]))
+		"device_88":
+			_device["low"] = 21
+			_device["high"] = 108
+			_device_step("sound")
+		"device_sound":
+			_device_done({"title": PianoDevices.profile(midi.devices[0]).get("title", PianoDevices.id_of(midi.devices[0])),
+				"low": _device["low"], "high": _device["high"], "own_sound": arg})
 		"calib_done":
 			if fine_tune:
 				_finish_tune()
@@ -1148,6 +1253,7 @@ func _finish_calibration() -> void:
 		_offset = Vector4.ZERO
 		_has_calib = true
 		_away = false
+		_placed = true
 		_save_calibration()
 		_calib_msg = tr("Calibrated with %d points: width %.1f cm (standard %.1f), fit %.1f mm.") % [
 			f["n"], f["width"] * 100.0, PianoKeyboard.nominal_width() * 100.0, f["rms"] * 1000.0]
@@ -1161,6 +1267,7 @@ func _finish_calibration() -> void:
 
 
 func _cancel_calibration() -> void:
+	_placed = true   # don't ask again
 	calibrating = false
 	fine_tune = false
 	keyboard.base_alpha = KEY_ALPHAS[key_alpha_i]
@@ -1601,6 +1708,9 @@ func _test_state(st: String) -> void:
 			_start_lesson()
 			session.playing = false
 			_paused_by_keys = true
+		"step":
+			midi.devices = PackedStringArray(["SL STUDIO MIDI 1"])
+			_device_step("known")
 
 
 # ---------------------------------------------------------------- demo

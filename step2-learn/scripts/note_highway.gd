@@ -110,7 +110,7 @@ func _build_guides() -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = box
 	var xs: Array[float] = []
-	for n in range(PianoKeyboard.LOWEST_NOTE, PianoKeyboard.HIGHEST_NOTE + 1):
+	for n in range(PianoKeyboard.lowest, PianoKeyboard.highest + 1):
 		if n % 12 == 0 or n % 12 == 5:
 			# seam to the left of C and F
 			xs.append(PianoKeyboard.key_center_x(n) - PianoKeyboard.WHITE_WIDTH / 2.0 - keyboard.total_width / 2.0)
@@ -123,6 +123,12 @@ func _build_guides() -> void:
 	_guides.multimesh = mm
 	_guides.scale = Vector3(1, max_height / MAX_HEIGHT, 1)
 	add_child(_guides)
+
+
+## The keyboard has another number of keys now.
+func keys_changed() -> void:
+	_guides.free()
+	_build_guides()
 
 
 func set_notes(n: Array[Dictionary]) -> void:

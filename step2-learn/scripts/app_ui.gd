@@ -81,6 +81,7 @@ func _init() -> void:
 	_build_hud()
 	_build_results()
 	_build_calib()
+	_build_step()
 	_build_diag()
 	score = ScoreView.new()
 	score.position = Vector2(0, 128 + 12)
@@ -1011,6 +1012,42 @@ func set_calib(title: String, steps: String, status: String, n: int, ok: bool, s
 
 # ---------------------------------------------------------------- diagnostics
 
+var _step := {}
+
+
+## A page with a question and big buttons, for the steps after the start.
+func _build_step() -> void:
+	var p := _full_panel()
+	_states["step"] = p
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 24)
+	p.add_child(v)
+	_step["title"] = _label("", "Logo")
+	v.add_child(_step["title"])
+	_step["text"] = _label("", "", 36)
+	_step["text"].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_step["text"].size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(_step["text"])
+	_step["row"] = HBoxContainer.new()
+	_step["row"].add_theme_constant_override("separation", 12)
+	v.add_child(_step["row"])
+
+
+## `buttons`: [[text, id, arg], ...]; the first one is the usual answer.
+func show_step(title: String, text: String, buttons: Array) -> void:
+	_step["title"].text = title
+	_step["text"].text = text
+	for b in _step["row"].get_children():
+		_step["row"].remove_child(b)
+		b.queue_free()
+	for i in buttons.size():
+		var b := _button(buttons[i][0], buttons[i][1], buttons[i][2] if buttons[i].size() > 2 else null, "Primary" if i == 0 else "")
+		b.custom_minimum_size = Vector2(0, 100)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_step["row"].add_child(b)
+	show_state("step")
+
+
 func _build_diag() -> void:
 	var p := _full_panel()
 	_states["diag"] = p
@@ -1023,10 +1060,10 @@ func _build_diag() -> void:
 	v.add_child(scroll)
 	_diag_label = _label("", "", 24)
 	scroll.add_child(_diag_label)
-	var back := _button("Back", "back")
-	back.custom_minimum_size = Vector2(240, 70)
-	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	v.add_child(back)
+	var row := _buttons([_button("Back", "back"), _button("Set up piano", "device_edit")])
+	row.custom_minimum_size = Vector2(700, 0)
+	row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	v.add_child(row)
 
 
 func set_diag(text: String) -> void:
