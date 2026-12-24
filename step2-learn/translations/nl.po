@@ -645,6 +645,3 @@ msgstr "BONUS"
 
 msgid "Finger numbers"
 msgstr "Vingercijfers"
-
-msgid "Every note says which finger plays it comfortably, 1 is the thumb."
-msgstr "Op elke noot staat welke vinger hem prettig speelt, 1 is de duim."

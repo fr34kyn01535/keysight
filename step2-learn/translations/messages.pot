@@ -646,6 +646,3 @@ msgstr ""
 
 msgid "Finger numbers"
 msgstr ""
-
-msgid "Every note says which finger plays it comfortably, 1 is the thumb."
-msgstr ""

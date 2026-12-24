@@ -90,13 +90,6 @@ func _draw_modifier() -> void:
 		4:   # round and round
 			_arrow(c, 31.0, PI * 1.1, PI * 1.85, INK)
 			_arrow(c, 31.0, PI * 0.1, PI * 0.85, INK)
-		5:   # notes with a finger number
-			var font := get_theme_default_font()
-			for n: Array in [[0.24, 0.30, "1"], [0.5, 0.16, "2"], [0.76, 0.02, "3"]]:
-				var r := Rect2(size.x * n[0] - 14, size.y * n[1] + 5, 28, size.y * 0.58)
-				draw_rect(r, pair[1])
-				draw_string_outline(font, Vector2(r.position.x, r.end.y - 6), n[2], HORIZONTAL_ALIGNMENT_CENTER, 28, 30, 8, PLATE)
-				draw_string(font, Vector2(r.position.x, r.end.y - 6), n[2], HORIZONTAL_ALIGNMENT_CENTER, 28, 30, Color.WHITE)
 
 
 func _draw_view() -> void:

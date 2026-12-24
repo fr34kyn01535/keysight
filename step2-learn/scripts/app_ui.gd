@@ -24,7 +24,6 @@ const MODIFIERS := [
 	["no_hints", "Don't light up the keys", "The keys give no help, only the notes do."],
 	["strict", "Restart on a mistake", "One wrong or missed note and the song starts again."],
 	["loop", "Repeat the song", "At the end the song starts over."],
-	["fingers", "Finger numbers", "Every note says which finger plays it comfortably, 1 is the thumb."],
 ]
 
 var font_regular: FontFile
@@ -50,6 +49,7 @@ var _explain_text: Label
 var _focus: Button            # chosen with the piano or the arrow keys
 var _ring: Panel
 var _allow_btn: Button
+var _fingers_btn: Button
 var _part_btns := {}
 var _game_text: Label
 var _board: ComboBoard
@@ -595,9 +595,10 @@ func _build_options(box: VBoxContainer) -> void:
 	box.add_child(_buttons([_calib_btn, _button("Adjust", "tune")]))
 	_hz_btn = _toggle("Hz", "hz")
 	# Every translation supplies the language's own name here: "Deutsch", "Nederlands", ...
-	box.add_child(_buttons([_hz_btn, _button("English", "lang")]))
+	box.add_child(_buttons([_hz_btn, _button("English", "lang"), _button("Diagnostics", "diag")]))
 	_preview_btn = _toggle("Song preview", "preview")
-	box.add_child(_buttons([_preview_btn, _button("Diagnostics", "diag")]))
+	_fingers_btn = _toggle("Finger numbers", "fingers")
+	box.add_child(_buttons([_preview_btn, _fingers_btn]))
 	box.add_child(_label("GAME", "Caption"))
 	_allow_btn = _toggle("Allow modifiers", "allow_mods")
 	for e in [["streak", "Notes in a row"], ["points", "Points"], ["bonus", "Bonus meter"]]:
@@ -720,6 +721,7 @@ func set_options(o: Dictionary) -> void:
 			_seg[g[0]][i].set_pressed_no_signal(str(["arcade", "classic"][i]) == g[1] if g[0] == "game" else i == g[1])
 	_game_text.text = {"arcade": "Points, bonus and sparks, no sheet music", "classic": "Sheet music, calm, no modifiers"}.get(o["game"], "Your own mix (see Look and Options)")
 	_allow_btn.set_pressed_no_signal(o["allow_mods"])
+	_fingers_btn.set_pressed_no_signal(o["fingers"])
 	for k: String in _part_btns:
 		_part_btns[k].set_pressed_no_signal(o["parts"][k])
 	_board.parts = o["parts"]
@@ -737,7 +739,7 @@ func set_options(o: Dictionary) -> void:
 	_preview_btn.disabled = o["sound_disabled"]
 	for m: String in _mod_btns:
 		_mod_btns[m].set_pressed_no_signal(o["mods"].get(m, false))
-		_mod_btns[m].disabled = not o["allow_mods"] and m != "fingers"
+		_mod_btns[m].disabled = not o["allow_mods"]
 	if not _mod_btns.values().any(func(b: Button) -> bool: return b.is_hovered()):
 		_explain(null)
 	_mod_btns["accompany"].disabled = not o["allow_mods"] or o["sound_disabled"] or o["hand"] < 0   # nothing to play when you play both hands

@@ -37,7 +37,7 @@ var origin: XROrigin3D
 var camera: XRCamera3D
 var hands := {}            # &"left"/&"right" -> XRController3D
 var dots := {}             # hand -> yellow dot
-const MODIFIERS := ["accompany", "fading", "no_hints", "strict", "loop", "fingers"]
+const MODIFIERS := ["accompany", "fading", "no_hints", "strict", "loop"]
 var mods := {}             # modifier -> on
 var category := ""         # "" = all songs
 var preview_on := true     # play the start of a song when it is chosen
@@ -398,8 +398,7 @@ var length := SongVariant.NORMAL
 
 
 func _mod(m: String) -> bool:
-	# Finger numbers are a help, not a rule of the game: always allowed.
-	return (allow_mods or m == "fingers") and mods.get(m, false)
+	return allow_mods and mods.get(m, false)
 
 
 func _set_game(id: String) -> void:
@@ -614,6 +613,7 @@ func _on_devices_changed(devices: PackedStringArray) -> void:
 
 var key_nav: KeyNav
 var finger_numbers: FingerNumbers
+var fingers_on := false
 var _fingers_done := false      # fingers are worked out for this song
 var _mouse_note := -1
 var _pause_keys_free := false     # the song doesn't use the two lowest white keys
@@ -664,7 +664,7 @@ func _on_note_on(note: int, vel: int, _ch: int) -> void:
 
 func _update_fingers() -> void:
 	var preview := ui_state == "menu" and _preview_t != INF
-	finger_numbers.visible = _mod("fingers") and not session.notes.is_empty() and (preview or ui_state == "lesson")
+	finger_numbers.visible = fingers_on and not session.notes.is_empty() and (preview or ui_state == "lesson")
 	if not finger_numbers.visible:
 		return
 	if not _fingers_done:
@@ -813,6 +813,7 @@ func _on_ui(id: String, arg: Variant) -> void:
 			_set_state(ui_state)
 			_show_look()
 		"part": show_parts[arg] = not show_parts[arg]
+		"fingers": fingers_on = not fingers_on
 		"allow_mods":
 			allow_mods = not allow_mods
 			highway.fading = _mod("fading")
@@ -889,7 +890,7 @@ func _refresh_options() -> void:
 		"sound": piano.enabled and piano.available(), "sound_disabled": not piano.available(),
 		"bpm": session.song.bpm() if session.song else 120.0,
 		"look": _look(),
-		"game": _game(), "allow_mods": allow_mods, "parts": show_parts, "level": level, "length": length,
+		"game": _game(), "fingers": fingers_on, "allow_mods": allow_mods, "parts": show_parts, "level": level, "length": length,
 		"preview": preview_on, "mods": mods, "volume": piano.volume,
 		"hz_text": _hz_text(),
 		"hz_disabled": not xr_active,
@@ -1388,6 +1389,7 @@ func _save_settings() -> void:
 	for m in MODIFIERS:
 		cfg.set_value("modifiers", m, mods.get(m, false))
 	cfg.set_value("game", "modifiers", allow_mods)
+	cfg.set_value("game", "fingers", fingers_on)
 	for k: String in show_parts:
 		cfg.set_value("game", k, show_parts[k])
 	cfg.set_value("game", "level", level)
@@ -1428,6 +1430,7 @@ func _load_settings() -> void:
 	for m in MODIFIERS:
 		mods[m] = cfg.get_value("modifiers", m, false)
 	allow_mods = cfg.get_value("game", "modifiers", true)
+	fingers_on = cfg.get_value("game", "fingers", cfg.get_value("modifiers", "fingers", false))   # was a modifier for a short time
 	for k: String in show_parts:
 		show_parts[k] = cfg.get_value("game", k, show_parts[k])
 	level = clampi(cfg.get_value("game", "level", SongVariant.FULL), 0, 2)
