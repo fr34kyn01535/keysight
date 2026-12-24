@@ -18,6 +18,7 @@ func _ready() -> void:
 	_test_translations()
 	_test_legacy_files()
 	_test_piano_sound()
+	_test_place()
 	print("=== SELF-TEST DONE: %s ===" % ("OK" if failures == 0 else "%d FAILED" % failures))
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -393,3 +394,13 @@ func _test_piano_sound() -> void:
 	add_child(p)
 	_check(p.load_samples(["res://piano"]) == 120 and p.available(), "all piano samples load")
 	p.free()
+
+
+## A calibration from another room must not leave the user without a menu.
+func _test_place() -> void:
+	print("-- place of the keyboard")
+	var main := load("res://scripts/main.gd")
+	_check(main.within_reach(Vector3(0, 1.2, 0.5), Vector3(0, 0.75, 0), 1.6), "sitting at the piano: calibration is used")
+	_check(main.within_reach(Vector3(0, 1.75, 0.5), Vector3(0, 0.75, 0), 1.6), "standing at the piano: calibration is used")
+	_check(not main.within_reach(Vector3(0, 1.2, 0.5), Vector3(0.12, 2.99, -0.23), 1.6), "keyboard far above the head: not used")
+	_check(not main.within_reach(Vector3(4, 1.2, 0), Vector3(0, 0.75, 0), 1.6), "keyboard in another room: not used")

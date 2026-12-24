@@ -34,6 +34,7 @@ var _keys_btn: Button
 var _pass_btn: Button
 var _hz_btn: Button
 var _sound_btn: Button
+var _calib_btn: Button
 var _hud := {}
 var _res := {}
 var _cal := {}
@@ -303,6 +304,9 @@ func _build_menu() -> void:
 		tools.add_child(b)
 		if spec[1] == "keys":
 			_keys_btn = b
+		elif spec[1] == "calib":
+			_calib_btn = b
+			b.toggle_mode = true
 		elif spec[1] == "pass":
 			_pass_btn = b
 		elif spec[1] == "sound":
@@ -384,6 +388,7 @@ func set_options(o: Dictionary) -> void:
 	_hz_btn.tooltip_text = o.get("hz_note", "")
 	_pass_btn.button_pressed = o["passthrough"]
 	_sound_btn.button_pressed = o["sound"]
+	_calib_btn.button_pressed = o["calib"]   # lit when calibrating is the next thing to do
 	_sound_btn.disabled = o["sound_disabled"]
 	_updating = false
 

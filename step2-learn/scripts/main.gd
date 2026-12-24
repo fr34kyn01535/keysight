@@ -58,7 +58,8 @@ var _calib_base := Transform3D.IDENTITY
 var _calib_before := Transform3D.IDENTITY
 var _offset := Vector4.ZERO      # x, y (height), z, yaw (degrees)
 var _has_calib := false
-var _placed := false
+var _check_place := true       # look again whether the keyboard is within reach
+var _away := false             # calibrated for another place: shown in front of the user for now
 var _start_msec := 0
 var _hint_notes := {}
 var _trigger_msec := {}
@@ -150,6 +151,8 @@ func _setup_xr() -> void:
 		get_viewport().use_xr = true
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		_set_passthrough(true)
+		xr.session_focussed.connect(func() -> void: _check_place = true)
+		xr.pose_recentered.connect(func() -> void: _check_place = true)
 	else:
 		print("[KeySight] No OpenXR, desktop mode.")
 
@@ -221,7 +224,6 @@ func _build_scene() -> void:
 		camera.position = Vector3(0, 1.32, 0.12)
 		camera.look_at(Vector3(0, 1.08, -0.75))
 		camera.fov = 78
-		_placed = true
 
 
 func _sphere(r: float, color: Color) -> MeshInstance3D:
@@ -256,6 +258,37 @@ func _add_pointer(ctrl: XRController3D, hand: StringName) -> void:
 	rays[hand] = ray
 
 
+## SteamVR can start with another room origin (headset moved to another room,
+## recentred, new map). The saved place is then metres away and nothing would
+## be visible, so the keyboard and the panel come to the user instead. The
+## calibration is kept, and used again as soon as it is within reach.
+func _update_place() -> void:
+	if calibrating or fine_tune:
+		return
+	var head := XRServer.get_tracker(&"head") as XRPositionalTracker
+	var pose := head.get_pose(&"default") if head else null
+	if pose == null or not pose.has_tracking_data:
+		return
+	if _has_calib and _away and ui_state == "menu" and within_reach(camera.global_position, _calib_base.origin, 0.9):
+		_check_place = true
+	if not _check_place:
+		return
+	_check_place = false
+	_away = _has_calib and not within_reach(camera.global_position, _calib_base.origin, 1.6)
+	if _has_calib and not _away:
+		_apply_calibration()
+	else:
+		_place_in_front_of_head()
+	_log("[place] %s, head %s, calibrated %s" % ["in front of the head" if _away or not _has_calib else "calibrated", camera.global_position, _calib_base.origin])
+	_refresh_options()
+
+
+## Can someone with this head position play a keyboard at this position?
+static func within_reach(head: Vector3, kb: Vector3, distance: float) -> bool:
+	var d := head - kb
+	return d.y > -0.1 and d.y < 1.4 and Vector2(d.x, d.z).length() < distance
+
+
 func _place_in_front_of_head() -> void:
 	var head := camera.global_transform
 	var fwd := -head.basis.z
@@ -265,7 +298,6 @@ func _place_in_front_of_head() -> void:
 	fwd = fwd.normalized()
 	var pos := head.origin + fwd * 0.45 + Vector3.DOWN * 0.45
 	keyboard.global_transform = Transform3D(Basis.looking_at(fwd, Vector3.UP), pos)
-	_placed = true
 
 
 # ---------------------------------------------------------------- songs
@@ -557,6 +589,7 @@ func _on_ui(id: String, arg: Variant) -> void:
 func _refresh_options() -> void:
 	ui.set_options({"wait": session.wait_mode, "hand": session.practice_hand, "speed": session.speed,
 		"keys": KEY_ALPHA_NAMES[key_alpha_i], "passthrough": passthrough_on, "view": view_mode,
+		"calib": xr_active and (_away or not _has_calib),
 		"sound": piano.enabled and piano.available(), "sound_disabled": not piano.available(),
 		"hz_text": _hz_text(),
 		"hz_disabled": not xr_active,
@@ -677,7 +710,6 @@ func _calibration_sample(note: int) -> void:
 	if f.get("ok", false):
 		# Live preview: the keyboard jumps to the new place right away.
 		keyboard.place_by_corners(f["left"], f["right"], Vector3.UP, true)
-		_placed = true
 
 
 ## Which controller pressed the key? With a fit: the controller closest
@@ -724,7 +756,7 @@ func _finish_calibration() -> void:
 		_calib_base = keyboard.global_transform
 		_offset = Vector4.ZERO
 		_has_calib = true
-		_placed = true
+		_away = false
 		_save_calibration()
 		_calib_msg = tr("Calibrated with %d points: width %.1f cm (standard %.1f), fit %.1f mm.") % [
 			f["n"], f["width"] * 100.0, PianoKeyboard.nominal_width() * 100.0, f["rms"] * 1000.0]
@@ -749,7 +781,8 @@ func _start_tune() -> void:
 	fine_tune = true
 	calibrating = false
 	_calib_before = keyboard.global_transform
-	if not _has_calib:
+	if not _has_calib or _away:
+		_away = false
 		_calib_base = keyboard.global_transform
 		_offset = Vector4.ZERO
 		_has_calib = true
@@ -814,9 +847,6 @@ func _load_calibration() -> void:
 	_calib_base = cfg.get_value("keyboard", "base", Transform3D.IDENTITY)
 	_offset = cfg.get_value("keyboard", "offset", Vector4.ZERO)
 	_has_calib = true
-	if xr_active:
-		_apply_calibration()
-		_placed = true
 	_calib_msg = "Calibration restored"
 
 
@@ -834,8 +864,8 @@ func _process(delta: float) -> void:
 		_log("[perf] average %.1f ms per frame (%d fps)" % [_ft_sum / _ft_n * 1000.0, roundi(_ft_n / _ft_sum)])
 		_ft_sum = 0.0
 		_ft_n = 0
-	if xr_active and not _placed and Time.get_ticks_msec() - _start_msec > 1500:
-		_place_in_front_of_head()
+	if xr_active and Time.get_ticks_msec() - _start_msec > 1500:
+		_update_place()
 	_track_hands()
 	_update_pointer(delta)
 	if fine_tune:
