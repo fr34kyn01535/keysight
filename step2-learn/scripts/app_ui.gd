@@ -34,6 +34,9 @@ var _keys_btn: Button
 var _pass_btn: Button
 var _hz_btn: Button
 var _sound_btn: Button
+var _volume_label: Button
+var _mod_btns := {}
+var _tabs := {}
 var _calib_btn: Button
 var _hud := {}
 var _res := {}
@@ -223,99 +226,132 @@ func _spacer(h: int) -> Control:
 
 # ---------------------------------------------------------------- menu
 
+## Three columns: how you play (left), which song (middle), start (right).
 func _build_menu() -> void:
 	var p := _full_panel()
 	_states["menu"] = p
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 36)
+	h.add_theme_constant_override("separation", 34)
 	p.add_child(h)
+	var left := _column(h, 490)
+	var middle := _column(h, 640)
+	var right := _column(h, 0)
 
-	var left := VBoxContainer.new()
-	left.custom_minimum_size = Vector2(720, 0)
-	left.add_theme_constant_override("separation", 10)
-	h.add_child(left)
-	var brand := HBoxContainer.new()
-	brand.add_theme_constant_override("separation", 16)
-	brand.add_child(_label("KeySight", "Logo"))
-	var tag := _label("learn on your own piano", "Muted")
-	tag.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	tag.size_flags_vertical = Control.SIZE_SHRINK_END
-	brand.add_child(tag)
-	left.add_child(brand)
-	left.add_child(_spacer(4))
-	left.add_child(_label("SONGS", "Caption"))
+	left.add_child(_label("KeySight", "Logo"))
+	left.add_child(_stretch(_segmented("tab", [["mods", "Modifiers"], ["options", "Options"]]), 56))
+	for tab in ["mods", "options"]:
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation", 10)
+		box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		left.add_child(box)
+		_tabs[tab] = box
+	_build_modifiers(_tabs["mods"])
+	_build_options(_tabs["options"])
+	action.connect(func(id: String, arg: Variant) -> void:
+		if id == "tab":
+			_show_tab(arg))
+	_show_tab("mods")
+
+	middle.add_child(_label("SONGS", "Caption"))
 	_song_scroll = ScrollContainer.new()
 	_song_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_song_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	left.add_child(_song_scroll)
+	middle.add_child(_song_scroll)
 	_song_box = VBoxContainer.new()
 	_song_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_song_box.add_theme_constant_override("separation", 4)
 	_song_scroll.add_child(_song_box)
 
-	var right := VBoxContainer.new()
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.add_theme_constant_override("separation", 14)
-	h.add_child(right)
 	_song_title = _label("-", "H2")
+	_song_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_song_title.max_lines_visible = 2
 	_song_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_song_title.clip_text = true
-	_song_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 18)
-	head.add_child(_song_title)
-	# Every translation supplies the language's own name here: "Deutsch", "Nederlands", ...
-	var lang_btn := _button("English", "lang")
-	lang_btn.custom_minimum_size = Vector2(170, 52)
-	lang_btn.add_theme_font_size_override("font_size", 26)
-	head.add_child(lang_btn)
-	right.add_child(head)
+	right.add_child(_song_title)
 	_song_info = _label("", "Muted")
+	_song_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	right.add_child(_song_info)
-	right.add_child(_spacer(6))
-	right.add_child(_row("MODE", _segmented("mode", [[true, "Wait"], [false, "Play along"]])))
-	right.add_child(_row("HANDS", _segmented("hand", [[-1, "Both"], [0, "Left"], [1, "Right"]], {0: LEFT.lightened(0.25), 1: RIGHT.lightened(0.1)})))
-	var tempo := HBoxContainer.new()
-	tempo.add_theme_constant_override("separation", 8)
-	var minus := _button("-", "slower")
-	minus.custom_minimum_size = Vector2(90, 64)
-	_tempo_label = _button("100%", "tempo_reset")
-	_tempo_label.custom_minimum_size = Vector2(170, 64)
-	var plus := _button("+", "faster")
-	plus.custom_minimum_size = Vector2(90, 64)
-	tempo.add_child(minus)
-	tempo.add_child(_tempo_label)
-	tempo.add_child(plus)
-	right.add_child(_row("TEMPO", tempo))
-	right.add_child(_row("VIEW", _segmented("view", [[0, "Falling"], [1, "Score"], [2, "Both"]])))
 	var grow := _spacer(0)
 	grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_child(grow)
+	right.add_child(_label("HANDS", "Caption"))
+	right.add_child(_stretch(_segmented("hand", [[-1, "Both"], [0, "Left"], [1, "Right"]], {0: LEFT.lightened(0.25), 1: RIGHT.lightened(0.1)}), 68))
+	right.add_child(_label("MODE", "Caption"))
+	right.add_child(_stretch(_segmented("mode", [[true, "Wait"], [false, "Play along"]]), 68))
+	right.add_child(_spacer(8))
 	var start := _button("Start", "start", null, "Primary")
-	start.custom_minimum_size = Vector2(0, 104)
+	start.custom_minimum_size = Vector2(0, 116)
 	right.add_child(start)
-	var tools := HBoxContainer.new()
-	tools.add_theme_constant_override("separation", 8)
-	for spec in [["Calibrate", "calib"], ["Adjust", "tune"], ["Passthrough", "pass"], ["Keys", "keys"], ["Sound", "sound"], ["Hz", "hz"], ["Diagnostics", "diag"]]:
-		var b := _button(spec[0], spec[1])
+
+
+func _column(parent: Control, width: int) -> VBoxContainer:
+	var c := VBoxContainer.new()
+	c.custom_minimum_size = Vector2(width, 0)
+	c.add_theme_constant_override("separation", 12)
+	if width == 0:
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(c)
+	return c
+
+
+## Buttons of a row share the width equally.
+func _stretch(row: HBoxContainer, height: int, font := 27) -> HBoxContainer:
+	for b: Control in row.get_children():
+		b.custom_minimum_size = Vector2(0, height)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 58)
-		b.add_theme_font_size_override("font_size", 27)
-		tools.add_child(b)
-		if spec[1] == "keys":
-			_keys_btn = b
-		elif spec[1] == "calib":
-			_calib_btn = b
-			b.toggle_mode = true
-		elif spec[1] == "pass":
-			_pass_btn = b
-		elif spec[1] == "sound":
-			_sound_btn = b
-			b.toggle_mode = true
-		elif spec[1] == "hz":
-			_hz_btn = b
-			b.toggle_mode = true
-	right.add_child(tools)
+		b.size_flags_stretch_ratio = 1.0
+		b.add_theme_font_size_override("font_size", font)
+	return row
+
+
+func _buttons(list: Array) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	for b: Button in list:
+		row.add_child(b)
+	return _stretch(row, 62, 26)
+
+
+func _toggle(text: String, id: String, arg: Variant = null) -> Button:
+	var b := _button(text, id, arg)
+	b.toggle_mode = true
+	return b
+
+
+func _show_tab(tab: String) -> void:
+	for k: String in _tabs:
+		_tabs[k].visible = k == tab
+		_seg["tab"][k].set_pressed_no_signal(k == tab)
+
+
+func _build_modifiers(box: VBoxContainer) -> void:
+	_tempo_label = _button("100%", "tempo_reset")
+	box.add_child(_label("TEMPO", "Caption"))
+	box.add_child(_buttons([_button("-", "slower"), _tempo_label, _button("+", "faster")]))
+	for m in [["accompany", "App plays the other hand"], ["fading", "Fading notes"], ["no_hints", "Don't light up the keys"],
+			["strict", "Restart on a mistake"], ["loop", "Repeat the song"]]:
+		var b := _toggle(m[1], "mod", m[0])
+		b.custom_minimum_size = Vector2(0, 66)
+		b.add_theme_font_size_override("font_size", 28)
+		box.add_child(b)
+		_mod_btns[m[0]] = b
+
+
+func _build_options(box: VBoxContainer) -> void:
+	_sound_btn = _toggle("Sound", "sound")
+	_volume_label = _button("100%", "volume", 1.0)
+	box.add_child(_buttons([_sound_btn, _button("-", "volume", -0.1), _volume_label, _button("+", "volume", 0.1)]))
+	_sound_btn.size_flags_stretch_ratio = 1.6
+	box.add_child(_label("VIEW", "Caption"))
+	box.add_child(_stretch(_segmented("view", [[0, "Falling"], [1, "Score"], [2, "Both"]]), 62, 26))
+	_pass_btn = _toggle("Passthrough", "pass")
+	_keys_btn = _button("Keys", "keys")
+	box.add_child(_buttons([_pass_btn, _keys_btn]))
+	_calib_btn = _toggle("Calibrate", "calib")
+	box.add_child(_buttons([_calib_btn, _button("Adjust", "tune")]))
+	_hz_btn = _toggle("Hz", "hz")
+	# Every translation supplies the language's own name here: "Deutsch", "Nederlands", ...
+	box.add_child(_buttons([_hz_btn, _button("English", "lang")]))
+	box.add_child(_buttons([_button("Diagnostics", "diag")]))
 
 
 func set_songs(list: Array) -> void:
@@ -344,6 +380,7 @@ func set_songs(list: Array) -> void:
 		d.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(d)
 		var best := _label(s["best"], "", 26)
+		best.visible = s["best"] != ""
 		best.custom_minimum_size = Vector2(80, 0)
 		best.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		best.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -365,6 +402,9 @@ func set_selected(i: int, title: String, info: String) -> void:
 
 
 func _ensure_visible(b: Control) -> void:
+	if is_inside_tree():   # the list gets its height a few frames after it is filled
+		await get_tree().process_frame
+		await get_tree().process_frame
 	if is_instance_valid(b):
 		_song_scroll.ensure_control_visible(b)
 
@@ -388,6 +428,12 @@ func set_options(o: Dictionary) -> void:
 	_hz_btn.tooltip_text = o.get("hz_note", "")
 	_pass_btn.button_pressed = o["passthrough"]
 	_sound_btn.button_pressed = o["sound"]
+	for m: String in _mod_btns:
+		_mod_btns[m].button_pressed = o["mods"].get(m, false)
+	_mod_btns["accompany"].disabled = o["sound_disabled"] or o["hand"] < 0   # nothing to play when you play both hands
+	_volume_label.text = "%d%%" % roundi(o["volume"] * 100)
+	if o["calib"] and not _calib_btn.button_pressed:
+		_show_tab("options")
 	_calib_btn.button_pressed = o["calib"]   # lit when calibrating is the next thing to do
 	_sound_btn.disabled = o["sound_disabled"]
 	_updating = false

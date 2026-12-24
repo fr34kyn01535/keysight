@@ -35,6 +35,9 @@ var origin: XROrigin3D
 var camera: XRCamera3D
 var hands := {}            # &"left"/&"right" -> XRController3D
 var dots := {}             # hand -> yellow dot
+const MODIFIERS := ["accompany", "fading", "no_hints", "strict", "loop"]
+var mods := {}             # modifier -> on
+var _app_notes: Array = [] # [pitch, end]: notes of the other hand the app is playing
 var _hand_live := {}       # hand -> controller is switched on and tracked
 var _hand_pose := {}       # hand -> [last pose, time of its last change]
 var rays := {}             # hand -> MeshInstance3D
@@ -378,6 +381,7 @@ func _select_song(i: int) -> void:
 # ---------------------------------------------------------------- states
 
 func _set_state(st: String) -> void:
+	_stop_app_notes()
 	ui_state = st
 	ui.show_state(st)
 	highway.visible = st == "lesson" and view_mode != 1
@@ -393,6 +397,32 @@ func _start_lesson() -> void:
 	# In wait mode the clock starts on the first correct key.
 	session.playing = not session.wait_mode
 	_update_hud(true)
+
+
+## Modifier "App plays the other hand": sounds the notes you are not practising.
+func _play_other_hand() -> void:
+	for i in range(_app_notes.size() - 1, -1, -1):
+		if _app_notes[i][1] <= session.t:
+			piano.note_off(_app_notes[i][0])
+			_app_notes.remove_at(i)
+	if not mods.get("accompany", false) or not session.playing:
+		return
+	var i := session.cursor()
+	while i < session.notes.size() and session.notes[i]["start"] <= session.t:
+		var n: Dictionary = session.notes[i]
+		i += 1
+		if n["state"] != NoteHighway.OTHER_HAND or n.has("app_on"):
+			continue
+		n["app_on"] = true
+		if n["start"] > session.t - 0.3:   # not the notes that were skipped
+			piano.play(n["pitch"], n["vel"])
+			_app_notes.append([n["pitch"], n["end"]])
+
+
+func _stop_app_notes() -> void:
+	for a in _app_notes:
+		piano.note_off(a[0])
+	_app_notes.clear()
 
 
 func _to_menu() -> void:
@@ -569,6 +599,11 @@ func _on_ui(id: String, arg: Variant) -> void:
 		"sound":
 			piano.enabled = not piano.enabled
 			_sound_chosen = true
+		"volume": piano.volume += float(arg)
+		"mod":
+			mods[arg] = not mods.get(arg, false)
+			highway.fading = mods.get("fading", false)
+			_stop_app_notes()
 		"hz": _next_refresh_rate()
 		"diag":
 			_refresh_diagnostics()
@@ -597,6 +632,7 @@ func _refresh_options() -> void:
 		"keys": KEY_ALPHA_NAMES[key_alpha_i], "passthrough": passthrough_on, "view": view_mode,
 		"calib": xr_active and (_away or not _has_calib),
 		"sound": piano.enabled and piano.available(), "sound_disabled": not piano.available(),
+		"mods": mods, "volume": piano.volume,
 		"hz_text": _hz_text(),
 		"hz_disabled": not xr_active,
 		"hz_note": tr("Choose 72, 90 or 120 Hz. If the headset doesn't offer it right away, it applies after restarting KeySight.")})
@@ -879,9 +915,15 @@ func _process(delta: float) -> void:
 		_demo_step()
 	if ui_state == "lesson":
 		session.update(delta)
+		if mods.get("strict", false) and session.wrong + session.missed > 0 and not session.done:
+			_log("[lesson] mistake: back to the start")
+			_start_lesson()
+		_play_other_hand()
 		if view_mode != 0 and session.song:
 			ui.score.set_cursor(score_model.pos16(session.song.seconds_to_ticks(session.t)))
 		var hints := highway.update_view(session.t, session.cursor())
+		if mods.get("no_hints", false):
+			hints.clear()
 		for n in _hint_notes.keys():
 			if not hints.has(n):
 				keyboard.set_hint(n, Color.WHITE, 0.0)
@@ -1010,8 +1052,11 @@ func _on_finished(rep: String) -> void:
 		scores.save(SCORES_FILE)
 		_refresh_song_list()
 		ui.set_selected(song_index, session.song.title, _song_info)
-	ui.show_results(session.summary)
 	keyboard.clear_hints()
+	if mods.get("loop", false):
+		_start_lesson()
+		return
+	ui.show_results(session.summary)
 	_set_state("results")
 
 
@@ -1063,6 +1108,9 @@ func _save_settings() -> void:
 	cfg.set_value("practice", "keys", key_alpha_i)
 	if _sound_chosen:
 		cfg.set_value("practice", "sound", piano.enabled)
+	cfg.set_value("practice", "volume", piano.volume)
+	for m in MODIFIERS:
+		cfg.set_value("modifiers", m, mods.get(m, false))
 	cfg.set_value("view", "language", _language)
 	cfg.set_value("view", "hz", _wanted_rate)
 	cfg.set_value("view", "mode", view_mode)
@@ -1086,6 +1134,10 @@ func _load_settings() -> void:
 	_sound_chosen = cfg.has_section_key("practice", "sound")
 	if _sound_chosen:
 		piano.enabled = cfg.get_value("practice", "sound")
+	piano.volume = cfg.get_value("practice", "volume", 1.0)
+	for m in MODIFIERS:
+		mods[m] = cfg.get_value("modifiers", m, false)
+	highway.fading = mods["fading"]
 	_wanted_rate = cfg.get_value("view", "hz", 0.0)
 	view_mode = clampi(cfg.get_value("view", "mode", 2), 0, 2)
 	screen_dy = cfg.get_value("view", "screen_dy", 0.0)

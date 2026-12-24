@@ -5,9 +5,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-msgid "learn on your own piano"
-msgstr "leer spelen op je eigen piano"
-
 msgid "SONGS"
 msgstr "LIEDJES"
 
@@ -480,3 +477,24 @@ msgstr "Nederlands"
 
 msgid "Sound"
 msgstr "Geluid"
+
+msgid "Modifiers"
+msgstr "Modifiers"
+
+msgid "Options"
+msgstr "Opties"
+
+msgid "App plays the other hand"
+msgstr "App speelt de andere hand"
+
+msgid "Fading notes"
+msgstr "Vervagende noten"
+
+msgid "Don't light up the keys"
+msgstr "Toetsen niet verlichten"
+
+msgid "Restart on a mistake"
+msgstr "Opnieuw bij een fout"
+
+msgid "Repeat the song"
+msgstr "Nummer herhalen"

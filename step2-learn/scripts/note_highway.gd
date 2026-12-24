@@ -29,6 +29,7 @@ enum { PENDING, HIT, MISSED, OTHER_HAND }
 
 var keyboard: PianoKeyboard
 var notes: Array[Dictionary] = []
+var fading := false       # modifier: notes disappear before they reach the keys
 var practice_hand := -1   # -1 both, 0 left, 1 right
 
 var _mm: MultiMesh
@@ -105,6 +106,11 @@ static func hand_color(hand: int, black: bool) -> Color:
 	return c
 
 
+## Modifier "Fading notes": visible in the upper part, gone in the lowest third.
+static func fade_alpha(height: float) -> float:
+	return clampf((height - 0.35) / 0.25, 0.0, 1.0)
+
+
 ## Draws all notes around song time `t` and returns the key hints:
 ## { note: [colour, strength] }.
 func update_view(t: float, cursor: int) -> Dictionary:
@@ -149,13 +155,18 @@ func update_view(t: float, cursor: int) -> Dictionary:
 		var top := minf(max_height, (end - t) * FALL_SPEED)
 		if top <= bottom:
 			continue
+		if fading and state != OTHER_HAND:
+			var fade := fade_alpha(bottom / max_height)
+			alpha *= fade
+			if fade <= 0.0:
+				continue
 		var w := PianoKeyboard.key_width(pitch) - 0.003
 		var x := keyboard.local_x(pitch)
 		var z := _plane_z + (0.002 if black else 0.0)
 		var h := top - bottom
 		var y0 := _base_y
 		# Light beam: up from the key, for notes that are close or sounding.
-		if state != OTHER_HAND and start - t < 1.2:
+		if state != OTHER_HAND and not fading and start - t < 1.2:
 			var s_beam := clampf(1.0 - (start - t) / 1.2, 0.0, 1.0)
 			beams.append([x, y0, z - 0.002, w * 1.6, max_height, col, 1.0, s_beam])
 		tiles.append([x, y0 + bottom, z, w, h, col, alpha])

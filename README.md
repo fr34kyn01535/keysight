@@ -110,7 +110,9 @@ with files named `<MIDI note>_<velocity>.oga` replaces the built-in samples.
 | Where | Action |
 |---|---|
 | Controller | Point at the panel and pull the trigger. The stick scrolls the song list. A/X start or pause, B/Y restart. |
-| Menu options | Language button (top right), *Mode* (wait / play along), *Hands* (both / left / right), *Tempo*, *View* (falling notes / score / both), *Hz* (72 / 90 / 120), *Keys* (how visible the virtual keys are), *Sound* (built-in piano sound), *Passthrough* |
+| Menu, right | The chosen song, *Hands* (both / left / right), *Mode* (wait / play along), *Start* |
+| Menu, *Modifiers* | *Tempo*, *App plays the other hand* (when you practise one hand), *Fading notes* (they disappear before they reach the keys), *Don't light up the keys*, *Restart on a mistake*, *Repeat the song* |
+| Menu, *Options* | *Sound* (built-in piano) and its volume, *View* (falling notes / score / both), *Passthrough*, *Keys* (how visible the virtual keys are), *Calibrate*, *Adjust*, *Hz* (72 / 90 / 120), language, *Diagnostics* |
 | Piano only | Middle pedal starts, pauses or restarts. In the menu, the lowest A selects the previous song and the lowest B the next one. |
 | Desktop (testing) | Mouse on the panel, Space, arrow keys (song/tempo), W, H, R, B (-5 s), K, P, Esc |
 
@@ -128,7 +130,8 @@ and depth, left stick: height and rotation), and to move the panel higher or low
   The neon effects and score run at a steady 90 fps (11.1 ms) on the Frame.
 - Apps can't access the cameras, so calibration works by touching keys rather than by
   recognising the keyboard visually.
-- **No accompaniment**: KeySight only sounds the keys you play (see *Keyboards without sound*), and
+- **No backing track**: KeySight sounds the keys you play (see *Keyboards without sound*) and, with the
+  modifier *App plays the other hand*, the hand you are not practising.
   Godot has no MIDI output.
 
 ## Troubleshooting

@@ -19,6 +19,7 @@ func _ready() -> void:
 	_test_legacy_files()
 	_test_piano_sound()
 	_test_place()
+	_test_modifiers()
 	print("=== SELF-TEST DONE: %s ===" % ("OK" if failures == 0 else "%d FAILED" % failures))
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -404,3 +405,16 @@ func _test_place() -> void:
 	_check(main.within_reach(Vector3(0, 1.75, 0.5), Vector3(0, 0.75, 0), 1.6), "standing at the piano: calibration is used")
 	_check(not main.within_reach(Vector3(0, 1.2, 0.5), Vector3(0.12, 2.99, -0.23), 1.6), "keyboard far above the head: not used")
 	_check(not main.within_reach(Vector3(4, 1.2, 0), Vector3(0, 0.75, 0), 1.6), "keyboard in another room: not used")
+
+
+func _test_modifiers() -> void:
+	print("-- modifiers")
+	_check(NoteHighway.fade_alpha(0.9) == 1.0 and NoteHighway.fade_alpha(0.1) == 0.0, "fading notes: visible above, gone near the keys")
+	var p := PianoSound.new()
+	p.volume = 0.0
+	_check(is_equal_approx(p.volume, 0.1), "volume never goes to silent by accident")
+	p.free()
+	var ui := AppUI.new()
+	ui._show_tab("options")
+	_check(ui._tabs["options"].visible and not ui._tabs["mods"].visible and not ui._seg["tab"]["mods"].button_pressed, "menu: one tab at a time")
+	ui.free()

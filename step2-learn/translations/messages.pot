@@ -6,9 +6,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-msgid "learn on your own piano"
-msgstr ""
-
 msgid "SONGS"
 msgstr ""
 
@@ -480,4 +477,25 @@ msgid "English"
 msgstr ""
 
 msgid "Sound"
+msgstr ""
+
+msgid "Modifiers"
+msgstr ""
+
+msgid "Options"
+msgstr ""
+
+msgid "App plays the other hand"
+msgstr ""
+
+msgid "Fading notes"
+msgstr ""
+
+msgid "Don't light up the keys"
+msgstr ""
+
+msgid "Restart on a mistake"
+msgstr ""
+
+msgid "Repeat the song"
 msgstr ""

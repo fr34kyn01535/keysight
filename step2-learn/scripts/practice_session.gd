@@ -108,6 +108,7 @@ func _reset_note(n: Dictionary) -> void:
 	n.erase("pvel")
 	n.erase("held")
 	n.erase("hit_t")
+	n.erase("app_on")
 
 
 func is_practiced(n: Dictionary) -> bool:

@@ -19,6 +19,14 @@ var enabled := false:
 		if not v:
 			stop_all()
 
+## 0..1, for the whole piano.
+var volume := 1.0:
+	set(v):
+		volume = clampf(snappedf(v, 0.1), 0.1, 1.0)
+		var bus := AudioServer.get_bus_index("Piano")
+		if bus >= 0:
+			AudioServer.set_bus_volume_db(bus, linear_to_db(volume))
+
 var _samples := {}      # note -> {velocity: AudioStream}
 var _velocities := {}   # note -> sorted velocities
 var _voices: Array = [] # [{id, note, db, held}]
@@ -91,7 +99,13 @@ func pick(note: int, velocity: int) -> Dictionary:
 
 
 func note_on(note: int, velocity: int, _channel := 0) -> void:
-	if not enabled or not available():
+	if enabled:
+		play(note, velocity)
+
+
+## Plays a note even when the sound of your own keys is off.
+func play(note: int, velocity: int) -> void:
+	if not available():
 		return
 	for v in _voices:
 		if v["note"] == note:
