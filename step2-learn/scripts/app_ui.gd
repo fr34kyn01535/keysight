@@ -331,8 +331,9 @@ func _show_tab(tab: String) -> void:
 
 func _build_modifiers(box: VBoxContainer) -> void:
 	_tempo_label = _button("100%", "tempo_reset")
-	box.add_child(_label("TEMPO", "Caption"))
+	box.add_child(_label("PRACTICE SPEED", "Caption"))
 	box.add_child(_buttons([_button("-", "slower"), _tempo_label, _button("+", "faster")]))
+	_tempo_label.size_flags_stretch_ratio = 2.2
 	for m in [["accompany", "App plays the other hand"], ["fading", "Fading notes"], ["no_hints", "Don't light up the keys"],
 			["strict", "Restart on a mistake"], ["loop", "Repeat the song"]]:
 		var b := _toggle(m[1], "mod", m[0])
@@ -458,7 +459,7 @@ func set_options(o: Dictionary) -> void:
 		_seg["view"][o["view"]].button_pressed = true
 	if _seg["hand"].has(o["hand"]):
 		_seg["hand"][o["hand"]].button_pressed = true
-	_tempo_label.text = "%d%%" % roundi(o["speed"] * 100)
+	_tempo_label.text = "%d%%  ·  %d BPM" % [roundi(o["speed"] * 100), roundi(o["bpm"] * o["speed"])]
 	_keys_btn.text = tr("Keys: %s") % tr(o["keys"])
 	_hz_btn.text = o.get("hz_text", "Hz")
 	_hz_btn.disabled = o.get("hz_disabled", true)

@@ -29,8 +29,8 @@ msgstr "Links"
 msgid "Right"
 msgstr "Rechts"
 
-msgid "TEMPO"
-msgstr "TEMPO"
+msgid "PRACTICE SPEED"
+msgstr "OEFENTEMPO"
 
 msgid "VIEW"
 msgstr "BEELD"

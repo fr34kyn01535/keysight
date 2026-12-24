@@ -43,6 +43,7 @@ func _test_songs() -> void:
 	print("-- songs")
 	var files: Array = load("res://scripts/main.gd").find_songs("res://songs")
 	_check(files.size() >= 4, "%d files in res://songs" % files.size())
+	_check(is_equal_approx(roundf(MidiSong.load_file(_song_path("03 Ode to Joy (Beethoven).mid")).bpm()), 104.0), "tempo of the song is read")
 	_check(files.all(func(e: Dictionary) -> bool: return e["category"] != ""), "every bundled song has a category")
 	for e: Dictionary in files:
 		var f: String = e["path"].get_file()

@@ -30,7 +30,7 @@ msgstr ""
 msgid "Right"
 msgstr ""
 
-msgid "TEMPO"
+msgid "PRACTICE SPEED"
 msgstr ""
 
 msgid "VIEW"

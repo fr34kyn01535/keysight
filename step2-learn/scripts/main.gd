@@ -441,6 +441,7 @@ func _select_song(i: int) -> void:
 		info = tr("Can't read: %s") % tr(s.error)
 	_song_info = info
 	ui.set_selected(song_index, s.title, info)
+	_refresh_options()
 	_log("[song] %s: %d notes, %s, hands %s, pedal %d changes" % [
 		s.title, session.notes.size(), PracticeSession._mmss(s.duration), s.hand_rule, s.pedal.size()])
 	_save_settings()
@@ -709,6 +710,7 @@ func _refresh_options() -> void:
 		"keys": KEY_ALPHA_NAMES[key_alpha_i], "passthrough": passthrough_on, "view": view_mode,
 		"calib": xr_active and (_away or not _has_calib),
 		"sound": piano.enabled and piano.available(), "sound_disabled": not piano.available(),
+		"bpm": session.song.bpm() if session.song else 120.0,
 		"preview": preview_on, "mods": mods, "volume": piano.volume,
 		"hz_text": _hz_text(),
 		"hz_disabled": not xr_active,

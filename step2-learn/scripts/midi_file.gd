@@ -22,6 +22,11 @@ var key_sig := -99                   # FF 59: number of sharps (+) or flats (-);
 var key_minor := false
 var last_tick := 0
 
+## Tempo at the start, in quarter notes per minute.
+func bpm() -> float:
+	return 60000000.0 / _tempo[0][1] if not _tempo.is_empty() else 120.0
+
+
 var _tempo: Array = []               # [[tick, us_per_quarter], ...]
 var _division := 480
 var _smpte_fps := 0.0
