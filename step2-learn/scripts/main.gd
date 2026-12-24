@@ -37,7 +37,7 @@ var origin: XROrigin3D
 var camera: XRCamera3D
 var hands := {}            # &"left"/&"right" -> XRController3D
 var dots := {}             # hand -> yellow dot
-const MODIFIERS := ["accompany", "fading", "no_hints", "strict", "loop", "hands"]
+const MODIFIERS := ["accompany", "fading", "no_hints", "strict", "loop", "fingers"]
 var mods := {}             # modifier -> on
 var category := ""         # "" = all songs
 var preview_on := true     # play the start of a song when it is chosen
@@ -228,8 +228,8 @@ func _build_scene() -> void:
 	key_nav = KeyNav.new(keyboard)
 	key_nav.pressed.connect(_on_key_nav)
 	keyboard.add_child(key_nav)
-	ghost = GhostHand.new(keyboard, highway)
-	keyboard.add_child(ghost)
+	finger_numbers = FingerNumbers.new(keyboard, highway)
+	keyboard.add_child(finger_numbers)
 
 	# Panel above the music stand, tilted slightly towards the eyes.
 	screen = VrScreen.new(SCREEN_W, SCREEN_H)
@@ -398,8 +398,8 @@ var length := SongVariant.NORMAL
 
 
 func _mod(m: String) -> bool:
-	# The hands are a help, not a rule of the game: always allowed.
-	return (allow_mods or m == "hands") and mods.get(m, false)
+	# Finger numbers are a help, not a rule of the game: always allowed.
+	return (allow_mods or m == "fingers") and mods.get(m, false)
 
 
 func _set_game(id: String) -> void:
@@ -497,7 +497,7 @@ func _select_song(i: int) -> void:
 	SongVariant.apply(s, level, length, session.practice_hand)
 	session.load_song(s)
 	highway.set_notes(session.notes)
-	_ghost_song = false
+	_fingers_done = false
 	score_model = ScoreModel.new()
 	score_model.build(s, session.notes)
 	ui.score.set_song(score_model, session.notes)
@@ -613,8 +613,8 @@ func _on_devices_changed(devices: PackedStringArray) -> void:
 
 
 var key_nav: KeyNav
-var ghost: GhostHand
-var _ghost_song := false      # fingers are worked out for this song
+var finger_numbers: FingerNumbers
+var _fingers_done := false      # fingers are worked out for this song
 var _mouse_note := -1
 var _pause_keys_free := false     # the song doesn't use the two lowest white keys
 var _pause_keys_down := {}
@@ -662,16 +662,18 @@ func _on_note_on(note: int, vel: int, _ch: int) -> void:
 			keyboard.set_key(note, true, vel)
 
 
-func _update_ghost(delta: float) -> void:
+func _update_fingers() -> void:
 	var preview := ui_state == "menu" and _preview_t != INF
-	ghost.visible = _mod("hands") and not session.notes.is_empty() and (preview or ui_state == "lesson")
-	if not ghost.visible:
+	finger_numbers.visible = _mod("fingers") and not session.notes.is_empty() and (preview or ui_state == "lesson")
+	if not finger_numbers.visible:
 		return
-	if not _ghost_song:
-		_ghost_song = true
-		ghost.set_notes(session.notes)
-	var t: float = session.notes[0]["start"] + _preview_t if preview else session.t
-	ghost.update(t, [session.practice_hand != 1, session.practice_hand != 0], delta)
+	if not _fingers_done:
+		_fingers_done = true
+		finger_numbers.set_notes(session.notes)
+	if preview:
+		finger_numbers.update(session.notes[0]["start"] + _preview_t, 0)
+	else:
+		finger_numbers.update(session.t, session.cursor())
 
 
 func _on_key_nav(what: String) -> void:
@@ -1165,7 +1167,7 @@ func _process(delta: float) -> void:
 		_update_place()
 	_update_preview(delta)
 	key_nav.visible = not calibrating and not fine_tune and (ui_state in ["menu", "results", "diag"] or _paused_by_keys)
-	_update_ghost(delta)
+	_update_fingers()
 	_track_hands()
 	_update_pointer(delta)
 	if fine_tune:

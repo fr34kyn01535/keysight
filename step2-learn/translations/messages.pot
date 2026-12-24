@@ -644,8 +644,8 @@ msgstr ""
 msgid "BONUS"
 msgstr ""
 
-msgid "Ghost hands"
+msgid "Finger numbers"
 msgstr ""
 
-msgid "See-through hands and finger numbers show a comfortable way to play."
+msgid "Every note says which finger plays it comfortably, 1 is the thumb."
 msgstr ""

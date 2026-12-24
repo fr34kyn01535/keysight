@@ -90,13 +90,13 @@ func _draw_modifier() -> void:
 		4:   # round and round
 			_arrow(c, 31.0, PI * 1.1, PI * 1.85, INK)
 			_arrow(c, 31.0, PI * 0.1, PI * 0.85, INK)
-		5:   # a hand on the keys
-			_keys(size.y - 24, 17, 3)
-			var palm := Vector2(c.x, size.y * 0.30)
-			for f: Array in [[-34.0, 20.0], [-17.0, 40.0], [0.0, 45.0], [17.0, 40.0], [32.0, 30.0]]:
-				draw_line(palm + Vector2(f[0] * 0.6, 0), palm + Vector2(f[0], f[1]), pair[1], 9.0, true)
-				draw_circle(palm + Vector2(f[0], f[1]), 4.5, pair[1])
-			draw_circle(palm + Vector2(0, -2), 19.0, pair[1])
+		5:   # notes with a finger number
+			var font := get_theme_default_font()
+			for n: Array in [[0.24, 0.30, "1"], [0.5, 0.16, "2"], [0.76, 0.02, "3"]]:
+				var r := Rect2(size.x * n[0] - 14, size.y * n[1] + 5, 28, size.y * 0.58)
+				draw_rect(r, pair[1])
+				draw_string_outline(font, Vector2(r.position.x, r.end.y - 6), n[2], HORIZONTAL_ALIGNMENT_CENTER, 28, 30, 8, PLATE)
+				draw_string(font, Vector2(r.position.x, r.end.y - 6), n[2], HORIZONTAL_ALIGNMENT_CENTER, 28, 30, Color.WHITE)
 
 
 func _draw_view() -> void:

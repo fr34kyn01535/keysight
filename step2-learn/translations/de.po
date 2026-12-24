@@ -643,8 +643,8 @@ msgstr "PUNKTE"
 msgid "BONUS"
 msgstr "BONUS"
 
-msgid "Ghost hands"
-msgstr "Geisterhände"
+msgid "Finger numbers"
+msgstr "Fingerzahlen"
 
-msgid "See-through hands and finger numbers show a comfortable way to play."
-msgstr "Durchsichtige Hände und Fingerzahlen zeigen, wie es sich bequem spielt."
+msgid "Every note says which finger plays it comfortably, 1 is the thumb."
+msgstr "Auf jeder Note steht, welcher Finger sie bequem spielt, 1 ist der Daumen."
