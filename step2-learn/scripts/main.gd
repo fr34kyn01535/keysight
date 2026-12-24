@@ -671,7 +671,7 @@ func _update_ghost(delta: float) -> void:
 		_ghost_song = true
 		ghost.set_notes(session.notes)
 	var t: float = session.notes[0]["start"] + _preview_t if preview else session.t
-	ghost.update(t, session.waiting and not preview, [session.practice_hand != 1, session.practice_hand != 0], delta)
+	ghost.update(t, [session.practice_hand != 1, session.practice_hand != 0], delta)
 
 
 func _on_key_nav(what: String) -> void:

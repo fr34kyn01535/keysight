@@ -24,7 +24,6 @@ var _labels: Array[Label3D] = []
 var _notes: Array = []
 var _task := -1
 var _song := 0                # which song the running calculation belongs to
-var _clock := 0.0
 
 
 func _init(k: PianoKeyboard, h: NoteHighway) -> void:
@@ -120,11 +119,12 @@ func _apply(fingers: PackedInt32Array, song: int) -> void:
 			list[-1]["end"] = maxf(list[-1]["end"], n["end"])
 		_groups[hand] = list
 		if not list.is_empty():
-			_tips[hand] = _pose(hand, list[0], 0.0, false)
+			_tips[hand] = _pose(hand, list[0])
 
 
-## Where the five fingertips are for a chord. `press` 0 = above the keys, 1 = down.
-func _pose(hand: int, group: Dictionary, press: float, all_done: bool) -> Array:
+## Where the five fingertips are for a chord: those with a note lie on their key,
+## the others are a little above.
+func _pose(hand: int, group: Dictionary) -> Array:
 	var side := 1.0 if hand == 1 else -1.0
 	var want := {}
 	var centre := 0.0
@@ -158,15 +158,14 @@ func _pose(hand: int, group: Dictionary, press: float, all_done: bool) -> Array:
 		var z: float = TIP_Z[f] + back
 		if want.has(f):
 			var top := PianoKeyboard.key_top_y(want[f])
-			y = top + THICK[f] + (0.0 if all_done else 0.016 * (1.0 - press))
+			y = top + THICK[f]
 			if PianoKeyboard.is_black(want[f]):
 				z = minf(z, -0.072)
 		out.append(Vector3(x, y, z))
 	return out
 
 
-func update(t: float, waiting: bool, hand_on: Array, delta: float) -> void:
-	_clock += delta
+func update(t: float, hand_on: Array, delta: float) -> void:
 	for hand in 2:
 		var list: Array = _groups[hand]
 		_hands[hand].visible = hand_on[hand] and not list.is_empty()
@@ -184,16 +183,10 @@ func update(t: float, waiting: bool, hand_on: Array, delta: float) -> void:
 		var i := maxi(lo - 1, 0)
 		if lo > 0 and lo < list.size() and (t > list[i]["end"] or list[lo]["start"] - t < minf(LEAD, (list[lo]["start"] - list[i]["start"]) * 0.6)):
 			i = lo
-		var g: Dictionary = list[i]
-		var down := 1.0 if t >= g["start"] - 0.03 and t < g["end"] else 0.0
-		if waiting and absf(g["start"] - t) < 0.05:
-			down = 0.5 + 0.5 * sin(_clock * 7.0)   # tapping: these keys are next
-		var goal := _pose(hand, g, down, false)
+		var goal := _pose(hand, list[i])
 		var k := 1.0 - exp(-FOLLOW * delta)
 		for f in 5:
-			var p: Vector3 = _tips[hand][f].lerp(goal[f], k)
-			p.y = lerpf(_tips[hand][f].y, goal[f].y, 1.0 - exp(-28.0 * delta))
-			_tips[hand][f] = p
+			_tips[hand][f] = _tips[hand][f].lerp(goal[f], k)
 		_draw_hand(hand)
 	_draw_numbers(t, hand_on)
 
