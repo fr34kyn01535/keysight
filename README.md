@@ -127,8 +127,20 @@ Then press *Done*. Use *Adjust* to nudge the keyboard with the sticks (right sti
 and depth, left stick: height and rotation), and to move the panel higher or lower or tilt it.
 
 **After the start** KeySight asks which piano it is (once per piano: number of keys, and whether it makes a
-sound itself; pianos it knows only need a confirmation) and then where it is.
-You calibrate with a controller; *Cancel* keeps the last place.
+sound itself; pianos it knows only need a confirmation) and then where it is. With *Follow the piano*
+looking at the keys is enough, otherwise you calibrate with a controller.
+
+**Follow the piano** (Steam Frame, optional): after a while the headset's idea of the room can shift by
+a few centimetres, and when you take it off and on again it may even begin a new room. With this option KeySight looks at the real keys every few seconds through the
+headset's tracking cameras and puts the virtual ones there; the calibration is only the first guess, and
+what you set with *Adjust* stays on top. It works without AI: the pattern of black
+and white keys is known. SteamOS doesn't give games these pictures, so a small add-on
+(`step2-learn/camera/keysight_cam.c`) borrows them read-only from SteamVR's tracking service. The first
+time KeySight asks for your password once, to let the system allow that. The add-on only runs while
+KeySight does and sends nothing anywhere. This is not an official interface: an update of SteamOS can
+break it, and then the option simply shows *no pictures*. To remove it, delete
+`~/.local/share/KeySight/camera`. Building KeySight yourself: run
+`step2-learn/camera/build.sh steamos@frame.local` first, it compiles the add-on on the headset.
 
 ## Known limits
 

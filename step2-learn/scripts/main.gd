@@ -140,6 +140,7 @@ func _ready() -> void:
 	_refresh_diagnostics()
 	_save_diagnostics()
 	_set_state("menu")
+	_setup_follower()
 	if xr_active or not midi.devices.is_empty():
 		_next_step()
 	if "--demo" in args:
@@ -169,8 +170,8 @@ func _setup_xr() -> void:
 		get_viewport().use_xr = true
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		_set_passthrough(true)
-		xr.session_focussed.connect(func() -> void: _check_place = true)
-		xr.pose_recentered.connect(func() -> void: _check_place = true)
+		xr.session_focussed.connect(_on_put_on)
+		xr.pose_recentered.connect(_on_put_on)
 	else:
 		print("[KeySight] No OpenXR, desktop mode.")
 
@@ -613,7 +614,7 @@ func _on_devices_changed(devices: PackedStringArray) -> void:
 		_use_device(PianoDevices.profile(devices[0]))
 	_refresh_diagnostics()
 	_refresh_options()
-	if is_node_ready() and ui_state in ["menu", "calib"] and calibrator.samples.is_empty() and not fine_tune:   # plugged in later
+	if follower and ui_state in ["menu", "calib"] and calibrator.samples.is_empty() and not fine_tune:   # plugged in later
 		_next_step()
 
 
@@ -635,6 +636,8 @@ func _use_device(p: Dictionary) -> void:
 		KeyNav.update_pause_keys()
 		key_nav.show_groups([])
 		_select_song(song_index)   # leaves out notes this piano doesn't have
+		if follower:
+			follower.lost()
 
 
 func _next_step() -> void:
@@ -701,6 +704,17 @@ func _device_done(p: Dictionary) -> void:
 	_save_settings()
 	_refresh_options()
 	_next_step()
+
+
+## The headset was put on (again) or recentred: the system may have begun a new room.
+func _on_put_on() -> void:
+	_check_place = true
+	if follower == null or follower.state == PianoFollower.OFF:
+		return
+	follower.lost()
+	get_tree().create_timer(4.0).timeout.connect(func() -> void:
+		if not follower.sure and ui_state == "menu":
+			_start_calibration())
 
 
 var key_nav: KeyNav
@@ -836,6 +850,8 @@ func _nav_setting_groups() -> Array:
 		switch.call("FINGERS", fingers_on, 9, "fingers")]
 	if xr_active:
 		out.append(switch.call("ROOM", passthrough_on, 13, "pass"))
+		if _can_follow():
+			out.append(switch.call("CAMERAS", follow_on, 17, "follow"))
 		out.append(["FIND PIANO", "", false, [[21, "", "calib"]]])
 	return out
 
@@ -906,7 +922,7 @@ func _on_button(button: StringName, hand: StringName) -> void:
 		if not hit.is_empty() and screen.is_over_ui(hit["px"]):
 			_pointer_hand = hand
 			screen.click(hit["px"])
-		elif calibrating:
+		elif calibrating and not _cameras_on():
 			_finish_calibration()
 	elif b == "ax_button":
 		_toggle_play()
@@ -1039,6 +1055,12 @@ func _on_ui(id: String, arg: Variant) -> void:
 			key_alpha_i = (key_alpha_i + 1) % KEY_ALPHAS.size()
 			keyboard.base_alpha = KEY_ALPHAS[key_alpha_i]
 		"pass": _set_passthrough(not passthrough_on)
+		"follow": _toggle_follow()
+		"camera_picture": _show_camera_picture()
+		"setup_cancel":
+			follow_on = false
+			follower.stop()
+			_set_state("menu")
 		"sound":
 			piano.enabled = not piano.enabled
 			_sound_chosen = true
@@ -1051,6 +1073,7 @@ func _on_ui(id: String, arg: Variant) -> void:
 		"diag":
 			_refresh_diagnostics()
 			_set_state("diag")
+			ui.set_camera_picture(null)
 		"back": _set_state("menu")
 		"calib": _start_calibration()
 		"device_edit": _device_step("low")
@@ -1086,6 +1109,7 @@ func _look() -> Dictionary:
 func _refresh_options() -> void:
 	ui.set_options({"wait": session.wait_mode, "hand": session.practice_hand, "speed": session.speed,
 		"keys": KEY_ALPHA_NAMES[key_alpha_i], "passthrough": passthrough_on, "view": view_mode,
+		"follow": follow_on, "follow_available": _can_follow(), "follow_text": _follow_text(),
 		"calib": xr_active and (_away or not _has_calib),
 		"sound": piano.enabled and piano.available(), "sound_disabled": not piano.available(),
 		"bpm": session.song.bpm() if session.song else 120.0,
@@ -1179,7 +1203,134 @@ func _next_refresh_rate() -> void:
 const CALIB_STEPS := "Hold a controller and press real keys with the yellow dot, one at a time, close to the front edge.\nStart at the far left, then the far right, then a few in the middle. Then press Done."
 
 
+# ---------------------------------------------------------------- follow the piano
+
+var follower: PianoFollower
+var follow_on := false
+var _calib_saved := 0
+
+
+func _setup_follower() -> void:
+	follower = PianoFollower.new()
+	follower.log_line = _log
+	follower.head = func() -> Transform3D: return camera.global_transform
+	follower.keys = func() -> Transform3D:
+		var busy := fine_tune or calibrating and not calibrator.samples.is_empty()
+		return Transform3D(Basis.IDENTITY, Vector3.INF) if busy else _calib_base
+	follower.moved.connect(_on_piano_moved)
+	follower.found.connect(_on_piano_found)
+	follower.state_changed.connect(_on_follower_state)
+	ui.password_entered.connect(_on_password)
+	add_child(follower)
+	if follow_on and _can_follow():
+		follower.start()
+	_refresh_options()
+
+
+func _can_follow() -> bool:
+	return xr_active and HeadsetCameras.available()
+
+
+func _toggle_follow() -> void:
+	follow_on = not follow_on
+	if follow_on:
+		follower.start()
+	else:
+		follower.stop()
+
+
+func _on_follower_state() -> void:
+	if follower.state == PianoFollower.NEEDS_PERMISSION:
+		if ui_state in ["menu", "calib"]:
+			calibrating = false
+			_set_state("setup")
+			ui.show_setup("")
+		else:
+			follow_on = false
+	if calibrating and calibrator.samples.is_empty():
+		_show_calib()
+	_refresh_options()
+
+
+func _on_password(password: String) -> void:
+	ui.show_setup("One moment ...", true)
+	follower.install(password, func(problem: String) -> void:
+		if ui_state != "setup":
+			return
+		if problem != "":
+			ui.show_setup(problem)
+			return
+		follow_on = true
+		follower.start()
+		_start_calibration())
+
+
+## Shows the newest camera picture and keeps this one (only on this headset), to look
+## for errors later.
+func _show_camera_picture() -> void:
+	var img := follower.picture()
+	ui.set_camera_picture(img)
+	if img == null:
+		ui.set_diag(tr("No camera picture yet. Switch on \"Follow the piano\" and look at the keys."))
+	else:
+		img.save_png("user://camera/view.png")
+
+
+func _follow_text() -> String:
+	if not follow_on or follower == null:
+		return tr("Follow the piano")
+	match follower.state:
+		PianoFollower.RUNNING:
+			if follower.last_shift > 0.0:
+				return tr("Follow the piano: moved %d mm") % ceili(follower.last_shift * 1000.0)
+			return tr("Follow the piano: active")
+		PianoFollower.FAILED: return tr("Follow the piano: no pictures")
+	return tr("Follow the piano: looking")
+
+
+## The cameras saw where the piano is: glide there. What was set with "Adjust" stays on top.
+func _on_piano_moved(to: Transform3D) -> void:
+	var far := to.origin.distance_to(_calib_base.origin) > 0.005
+	_calib_base = to
+	if far or Time.get_ticks_msec() - _calib_saved > 20000:   # not every second
+		_calib_saved = Time.get_ticks_msec()
+		_save_calibration()
+		_refresh_options()
+	var from := keyboard.global_transform
+	create_tween().tween_method(func(w: float) -> void:
+		if not calibrating and not fine_tune and not _away:
+			keyboard.global_transform = from.interpolate_with(to * _fine(), w), 0.0, 1.0, 0.6)
+
+
+## Seen for the first time: this is the place, wherever it was before.
+func _on_piano_found(at: Transform3D) -> void:
+	var before := _calib_base
+	_has_calib = true
+	_away = false
+	_placed = true
+	_on_piano_moved(at)
+	if calibrating:
+		calibrating = false
+		keyboard.base_alpha = KEY_ALPHAS[key_alpha_i]
+		_next_step()
+	_log("[place] seen at %s, was %s" % [at.origin, before.origin])
+
+
+func _cameras_on() -> bool:
+	return follower != null and follower.state in [PianoFollower.STARTING, PianoFollower.WAITING, PianoFollower.RUNNING]
+
+
+func _show_calib() -> void:
+	if _cameras_on():
+		ui.set_calib("Where is your piano?", "Look at the keys, so that you see all of them, and keep your head still for a moment.\nTake your hands off the keys.",
+			"Looking for the piano ...", -1, true, true, false, "Use the controller", false)
+	else:
+		ui.set_calib("Calibrate", CALIB_STEPS, calibrator.status_text(), 0, false, true, false, "Use the cameras" if _can_follow() else "")
+
+
 func _start_calibration() -> void:
+	if follower:
+		follower.lost()
 	calibrating = true
 	fine_tune = false
 	session.playing = false
@@ -1187,11 +1338,13 @@ func _start_calibration() -> void:
 	calibrator.reset()
 	keyboard.base_alpha = 1.0
 	_set_state("calib")
-	ui.set_calib("Calibrate", CALIB_STEPS, calibrator.status_text(), 0, false)
+	_show_calib()
 	_log("[calibration] started")
 
 
 func _calibration_sample(note: int) -> void:
+	if _cameras_on():
+		return   # they do it
 	var p := _pressing_point(note)
 	if p == Vector3.ZERO:
 		_log("[calibration] %s ignored: no controller tracked" % MidiMonitor.note_name(note))
@@ -1254,6 +1407,7 @@ func _finish_calibration() -> void:
 		_has_calib = true
 		_away = false
 		_placed = true
+		follower.lost()
 		_save_calibration()
 		_calib_msg = tr("Calibrated with %d points: width %.1f cm (standard %.1f), fit %.1f mm.") % [
 			f["n"], f["width"] * 100.0, PianoKeyboard.nominal_width() * 100.0, f["rms"] * 1000.0]
@@ -1304,8 +1458,11 @@ func _finish_tune() -> void:
 func _apply_calibration() -> void:
 	if not _has_calib:
 		return
-	var local := Transform3D(Basis(Vector3.UP, deg_to_rad(_offset.w)), Vector3(_offset.x, _offset.y, _offset.z))
-	keyboard.global_transform = _calib_base * local
+	keyboard.global_transform = _calib_base * _fine()
+
+
+func _fine() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(_offset.w)), Vector3(_offset.x, _offset.y, _offset.z))
 
 
 func _fine_tune(delta: float) -> void:
@@ -1595,6 +1752,7 @@ func _save_settings() -> void:
 	cfg.set_value("game", "length", length)
 	cfg.set_value("view", "language", _language)
 	cfg.set_value("view", "hz", _wanted_rate)
+	cfg.set_value("view", "follow_piano", follow_on)
 	cfg.set_value("view", "mode", view_mode)
 	cfg.set_value("view", "screen_dy", screen_dy)
 	cfg.set_value("view", "screen_tilt", screen_tilt)
@@ -1636,6 +1794,7 @@ func _load_settings() -> void:
 	length = clampi(cfg.get_value("game", "length", SongVariant.NORMAL), 0, 2)
 	highway.fading = _mod("fading")
 	_wanted_rate = cfg.get_value("view", "hz", 0.0)
+	follow_on = cfg.get_value("view", "follow_piano", false)
 	view_mode = clampi(cfg.get_value("view", "mode", 2), 0, 2)
 	screen_dy = cfg.get_value("view", "screen_dy", 0.0)
 	screen_tilt = cfg.get_value("view", "screen_tilt", 0.0)
@@ -1711,6 +1870,9 @@ func _test_state(st: String) -> void:
 		"step":
 			midi.devices = PackedStringArray(["SL STUDIO MIDI 1"])
 			_device_step("known")
+		"setup":
+			_set_state("setup")
+			ui.show_setup("")
 
 
 # ---------------------------------------------------------------- demo

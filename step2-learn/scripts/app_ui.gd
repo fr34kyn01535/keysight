@@ -81,6 +81,7 @@ func _init() -> void:
 	_build_hud()
 	_build_results()
 	_build_calib()
+	_build_setup()
 	_build_step()
 	_build_diag()
 	score = ScoreView.new()
@@ -597,6 +598,9 @@ func _build_options(box: VBoxContainer) -> void:
 	_hz_btn = _toggle("Hz", "hz")
 	# Every translation supplies the language's own name here: "Deutsch", "Nederlands", ...
 	box.add_child(_buttons([_hz_btn, _button("English", "lang"), _button("Diagnostics", "diag")]))
+	_follow_btn = _toggle("Follow the piano", "follow")
+	_follow_btn.tooltip_text = "The headset's cameras keep the keys in place"
+	box.add_child(_buttons([_follow_btn]))
 	_preview_btn = _toggle("Song preview", "preview")
 	_fingers_btn = _toggle("Finger numbers", "fingers")
 	box.add_child(_buttons([_preview_btn, _fingers_btn]))
@@ -736,6 +740,9 @@ func set_options(o: Dictionary) -> void:
 	_hz_btn.disabled = o.get("hz_disabled", true)
 	_hz_btn.tooltip_text = o.get("hz_note", "")
 	_pass_btn.button_pressed = o["passthrough"]
+	_follow_btn.set_pressed_no_signal(o["follow"])
+	_follow_btn.disabled = not o["follow_available"]
+	_follow_btn.text = o["follow_text"]
 	_sound_btn.button_pressed = o["sound"]
 	_preview_btn.button_pressed = o["preview"]
 	_preview_btn.disabled = o["sound_disabled"]
@@ -956,6 +963,15 @@ func show_results(s: Dictionary) -> void:
 
 # ---------------------------------------------------------------- calibration
 
+var _follow_btn: Button
+var _password: LineEdit
+var _key_rows: VBoxContainer
+var _setup_status: Label
+var _setup_ok: Button
+
+signal password_entered(password: String)
+
+
 func _build_calib() -> void:
 	var p := _full_panel()
 	_states["calib"] = p
@@ -987,6 +1003,9 @@ func _build_calib() -> void:
 	_cal["done"].custom_minimum_size = Vector2(320, 84)
 	_cal["done"].add_theme_font_size_override("font_size", 38)
 	btns.add_child(_cal["done"])
+	_cal["cameras"] = _button("Use the cameras", "follow")
+	_cal["cameras"].custom_minimum_size = Vector2(420, 84)
+	btns.add_child(_cal["cameras"])
 	_cal["cancel"] = _button("Cancel", "calib_cancel")
 	_cal["cancel"].custom_minimum_size = Vector2(260, 84)
 	btns.add_child(_cal["cancel"])
@@ -994,7 +1013,10 @@ func _build_calib() -> void:
 
 
 ## n = number of points, ok = fit is good enough to save.
-func set_calib(title: String, steps: String, status: String, n: int, ok: bool, show_cancel := true, show_screen := false) -> void:
+func set_calib(title: String, steps: String, status: String, n: int, ok: bool, show_cancel := true, show_screen := false, other_way := "", show_done := true) -> void:
+	_cal["cameras"].visible = other_way != ""
+	_cal["cameras"].text = other_way
+	_cal["done"].visible = show_done
 	_cal["title"].text = title
 	_cal["steps"].text = steps
 	_cal["status"].text = status
@@ -1048,6 +1070,96 @@ func show_step(title: String, text: String, buttons: Array) -> void:
 	show_state("step")
 
 
+## The one-time set-up of the camera add-on: a password field with its own keys,
+## because there is no other keyboard in the headset.
+func _build_setup() -> void:
+	var p := _full_panel()
+	_states["setup"] = p
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	p.add_child(v)
+	v.add_child(_label("Follow the piano", "Logo"))
+	var text := _label("KeySight can use the headset's cameras to keep the keys in place. The system has to allow this once, with your password (the one from desktop mode). KeySight doesn't store it. The pictures never leave the headset, and the add-on only runs while KeySight does.", "", 24)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(text)
+	_password = LineEdit.new()
+	_password.secret = true
+	_password.context_menu_enabled = false
+	_password.placeholder_text = "Password"
+	_password.custom_minimum_size = Vector2(0, 56)
+	_password.add_theme_font_size_override("font_size", 30)
+	for style: String in ["normal", "focus"]:
+		var field := StyleBoxFlat.new()
+		field.bg_color = Color(0.13, 0.135, 0.15)
+		field.set_corner_radius_all(14)
+		field.set_border_width_all(2)
+		field.border_color = ACCENT if style == "focus" else Color(1, 1, 1, 0.12)
+		field.draw_center = style == "normal"   # the focus style is drawn on top
+		field.content_margin_left = 24
+		field.content_margin_right = 24
+		_password.add_theme_stylebox_override(style, field)
+	_password.text_submitted.connect(func(_t: String) -> void: _send_password())
+	v.add_child(_password)
+	_key_rows = VBoxContainer.new()
+	_key_rows.add_theme_constant_override("separation", 6)
+	v.add_child(_key_rows)
+	_show_keys("lower")
+	_setup_status = _label("", "", 24)
+	v.add_child(_setup_status)
+	_setup_ok = _button("Allow", "", null, "Primary")
+	_setup_ok.pressed.connect(_send_password)
+	v.add_child(_buttons([_setup_ok, _button("Cancel", "setup_cancel")]))
+
+
+const KEY_SETS := {
+	"lower": ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"],
+	"upper": ["1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"],
+	"signs": ["!\"#$%&'()*", "+,-./:;<=>", "?@[\\]^_`{|}~", "äöüßÄÖÜ€§°"],
+}
+
+
+func _show_keys(which: String) -> void:
+	for r in _key_rows.get_children():
+		_key_rows.remove_child(r)
+		r.queue_free()
+	for line: String in KEY_SETS[which]:
+		var row := []
+		for c in line:
+			row.append(_plain_key(c, func() -> void: _password.insert_text_at_caret(c)))
+		_key_rows.add_child(_stretch(_buttons(row), 50, 26))
+	var extra := []
+	for e: Array in [["abc", "lower"], ["ABC", "upper"], ["#+=", "signs"]]:
+		extra.append(_plain_key(e[0], _show_keys.bind(e[1]), true))
+	extra.append(_plain_key("␣", func() -> void: _password.insert_text_at_caret(" ")))
+	extra.append(_plain_key("⌫", func() -> void: _password.text = _password.text.left(-1); _password.caret_column = 999))
+	_key_rows.add_child(_stretch(_buttons(extra), 50, 26))
+
+
+func _plain_key(text: String, action: Callable, later := false) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(action, CONNECT_DEFERRED if later else 0)
+	return b
+
+
+func _send_password() -> void:
+	if _password.text == "" or _setup_ok.disabled:
+		return
+	var typed := _password.text
+	_password.clear()
+	password_entered.emit(typed)
+
+
+func show_setup(status: String, busy := false) -> void:
+	_password.clear()
+	_setup_status.text = status
+	_setup_ok.disabled = busy
+	show_state("setup")
+	_password.grab_focus()
+
+
 func _build_diag() -> void:
 	var p := _full_panel()
 	_states["diag"] = p
@@ -1060,10 +1172,30 @@ func _build_diag() -> void:
 	v.add_child(scroll)
 	_diag_label = _label("", "", 24)
 	scroll.add_child(_diag_label)
-	var row := _buttons([_button("Back", "back"), _button("Set up piano", "device_edit")])
-	row.custom_minimum_size = Vector2(700, 0)
+	_camera_view = TextureRect.new()
+	_camera_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_camera_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_camera_view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_camera_view.visible = false
+	v.add_child(_camera_view)
+	_diag_scroll = scroll
+	_camera_btn = _button("Camera picture", "camera_picture")
+	var row := _buttons([_button("Back", "back"), _camera_btn, _button("Set up piano", "device_edit")])
+	row.custom_minimum_size = Vector2(1000, 0)
 	row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	v.add_child(row)
+
+
+var _camera_view: TextureRect
+var _camera_btn: Button
+var _diag_scroll: ScrollContainer
+
+
+## What the cameras see, with the keys drawn into it; null = back to the text.
+func set_camera_picture(img: Image) -> void:
+	_camera_view.visible = img != null
+	_diag_scroll.visible = img == null
+	_camera_view.texture = ImageTexture.create_from_image(img) if img else null
 
 
 func set_diag(text: String) -> void:

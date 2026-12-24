@@ -643,11 +643,65 @@ msgstr "BONUS"
 msgid "Finger numbers"
 msgstr "Vingercijfers"
 
+msgid "Follow the piano"
+msgstr "Piano volgen"
+
+msgid "The headset's cameras keep the keys in place"
+msgstr "De camera's van de headset houden de toetsen op hun plek"
+
+msgid "KeySight can use the headset's cameras to keep the keys in place. The system has to allow this once, with your password (the one from desktop mode). KeySight doesn't store it. The pictures never leave the headset, and the add-on only runs while KeySight does."
+msgstr "KeySight kan met de camera's van de headset de toetsen op hun plek houden. Het systeem moet dat één keer toestaan, met je wachtwoord (dat van de desktopmodus). KeySight bewaart het niet. De beelden verlaten de headset nooit en de toevoeging draait alleen zolang KeySight draait."
+
+msgid "Password"
+msgstr "Wachtwoord"
+
+msgid "Allow"
+msgstr "Toestaan"
+
+msgid "One moment ..."
+msgstr "Een moment ..."
+
+msgid "Follow the piano: active"
+msgstr "Piano volgen: actief"
+
+msgid "Follow the piano: no pictures"
+msgstr "Piano volgen: geen beeld"
+
+msgid "Follow the piano: looking"
+msgstr "Piano volgen: zoekt"
+
+msgid "Can't write the add-on."
+msgstr "De toevoeging kan niet worden opgeslagen."
+
+msgid "This system has no sudo."
+msgstr "Dit systeem heeft geen sudo."
+
+msgid "The system didn't answer."
+msgstr "Het systeem gaf geen antwoord."
+
+msgid "That didn't work. Is the password right?"
+msgstr "Dat is niet gelukt. Klopt het wachtwoord?"
+
 msgid "only lit"
 msgstr "alleen verlicht"
 
 msgid "off"
 msgstr "uit"
+
+msgid "Follow the piano: moved %d mm"
+msgstr "Piano volgen: %d mm verschoven"
+
+msgid "Camera picture"
+msgstr "Camerabeeld"
+
+msgid "No camera picture yet. Switch on \"Follow the piano\" and look at the keys."
+msgstr "Nog geen camerabeeld. Zet ‘Piano volgen’ aan en kijk naar de toetsen."
+
+msgid "Use the cameras"
+msgstr "Camera's gebruiken"
+
+msgid "Use the controller"
+msgstr "Controller gebruiken"
 
 msgid "Set up piano"
 msgstr "Piano instellen"
@@ -693,6 +747,15 @@ msgstr "Nee, KeySight moet spelen"
 
 msgid "That doesn't fit. Press the lowest key again, on the far left."
 msgstr "Dat klopt niet. Druk nog eens op de laagste toets, helemaal links."
+
+msgid "Where is your piano?"
+msgstr "Waar staat je piano?"
+
+msgid "Look at the keys, so that you see all of them, and keep your head still for a moment.\nTake your hands off the keys."
+msgstr "Kijk naar de toetsen, zodat je ze allemaal ziet, en houd je hoofd even stil.\nHaal je handen van de toetsen."
+
+msgid "Looking for the piano ..."
+msgstr "Piano zoeken ..."
 
 msgid "PAUSE"
 msgstr "PAUZE"
@@ -780,6 +843,9 @@ msgstr "VINGERS"
 
 msgid "ROOM"
 msgstr "KAMER ZIEN"
+
+msgid "CAMERAS"
+msgstr "CAMERA'S"
 
 msgid "FIND PIANO"
 msgstr "PIANO ZOEKEN"

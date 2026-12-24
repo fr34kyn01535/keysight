@@ -644,10 +644,64 @@ msgstr ""
 msgid "Finger numbers"
 msgstr ""
 
+msgid "Follow the piano"
+msgstr ""
+
+msgid "The headset's cameras keep the keys in place"
+msgstr ""
+
+msgid "KeySight can use the headset's cameras to keep the keys in place. The system has to allow this once, with your password (the one from desktop mode). KeySight doesn't store it. The pictures never leave the headset, and the add-on only runs while KeySight does."
+msgstr ""
+
+msgid "Password"
+msgstr ""
+
+msgid "Allow"
+msgstr ""
+
+msgid "One moment ..."
+msgstr ""
+
+msgid "Follow the piano: active"
+msgstr ""
+
+msgid "Follow the piano: no pictures"
+msgstr ""
+
+msgid "Follow the piano: looking"
+msgstr ""
+
+msgid "Can't write the add-on."
+msgstr ""
+
+msgid "This system has no sudo."
+msgstr ""
+
+msgid "The system didn't answer."
+msgstr ""
+
+msgid "That didn't work. Is the password right?"
+msgstr ""
+
 msgid "only lit"
 msgstr ""
 
 msgid "off"
+msgstr ""
+
+msgid "Follow the piano: moved %d mm"
+msgstr ""
+
+msgid "Camera picture"
+msgstr ""
+
+msgid "No camera picture yet. Switch on \"Follow the piano\" and look at the keys."
+msgstr ""
+
+msgid "Use the cameras"
+msgstr ""
+
+msgid "Use the controller"
 msgstr ""
 
 msgid "Set up piano"
@@ -693,6 +747,15 @@ msgid "No, KeySight should play"
 msgstr ""
 
 msgid "That doesn't fit. Press the lowest key again, on the far left."
+msgstr ""
+
+msgid "Where is your piano?"
+msgstr ""
+
+msgid "Look at the keys, so that you see all of them, and keep your head still for a moment.\nTake your hands off the keys."
+msgstr ""
+
+msgid "Looking for the piano ..."
 msgstr ""
 
 msgid "PAUSE"
@@ -780,6 +843,9 @@ msgid "FINGERS"
 msgstr ""
 
 msgid "ROOM"
+msgstr ""
+
+msgid "CAMERAS"
 msgstr ""
 
 msgid "FIND PIANO"

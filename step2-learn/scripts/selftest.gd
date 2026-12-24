@@ -10,6 +10,8 @@ func _ready() -> void:
 	TranslationServer.set_locale("en")   # the checks below look at the source text
 	_test_songs()
 	_test_calibration()
+	_test_keyboard_finder()
+	_test_follow()
 	_test_session_play()
 	_test_session_wait()
 	_test_session_hand()
@@ -138,6 +140,84 @@ func _test_calibration() -> void:
 	cal3.samples.append({"note": 108, "p": Vector3(0.9, 0.7, 0), "msec": 0})
 	var f3 := cal3.fit()
 	_check(not f3.get("ok", true), "wrong width is refused: " + f3.get("why", ""))
+
+
+func _test_follow() -> void:
+	print("-- follow the piano")
+	var piano := Transform3D(Basis(Vector3.UP, 0.4), Vector3(0.1, 0.70, -0.4))
+	var seen := func(x: float, tilt := 0.0) -> Transform3D: return PianoFollower.level(piano * Transform3D(Basis(Vector3.BACK, tilt), Vector3(x, 0, 0)))
+	_check(PianoFollower.ends_apart(seen.call(0.0, 0.02), piano) < 0.0001, "keys stay level")
+	_check(not PianoFollower.combine([seen.call(0.0)]).origin.is_finite() and not PianoFollower.combine([seen.call(0.0), seen.call(0.03)]).origin.is_finite(), "one look, or two that disagree: don't move")
+	_check(PianoFollower.ends_apart(PianoFollower.combine([seen.call(0.002), seen.call(0.05), seen.call(-0.002)]), piano) < 0.0001, "a wrong look in between is left out")
+	_check(PianoFollower.ends_apart(PianoFollower.combine([seen.call(0.1), seen.call(0.1), seen.call(0.0), seen.call(0.0)]), piano) < 0.0001, "piano moved: the newer looks count")
+	var axes := {"plus_x": [-1, 0, 0], "plus_z": [0, 0, -1], "position": [0, 0, 0]}
+	var lens := {"cameraModel": "kb", "fx": 330, "fy": 330, "cx": 520, "cy": 510, "k1": 0, "k2": 0, "k3": 0, "k4": 0}
+	var cam := func(n: String, x: float) -> Dictionary: return {"sourceCamera": n, "intrinsics": [lens], "extrinsics": {"plus_x": [1, 0, 0], "plus_z": [0, 0, 1], "position": [x, 0, 0]}}
+	var cams := HeadsetCameras.read_lenses({"cad": {"__head": axes, "cameras": [{"plus_x": [1, 0, 0], "plus_z": [0, 0, 1], "position": [-50, 0, 30]}]}, "cameras": [cam.call("slam_right", 0.0), cam.call("slam_left", 100.0)]}, {})
+	_check(cams.size() == 2 and (cams[0]["on_head"].origin as Vector3).is_equal_approx(Vector3(0.05, 0, -0.03)) and (cams[1]["on_head"].origin as Vector3).is_equal_approx(Vector3(-0.05, 0, -0.03)), "right and left camera sit on their side of the head")
+
+
+## A picture of a keyboard as a camera would see it, drawn point by point.
+func _draw_keyboard(at: Transform3D, cam: Dictionary, hand_from: float, hand_to: float) -> Image:
+	var size := 528
+	var img := PackedByteArray()
+	img.resize(size * size)
+	img.fill(45)
+	var layers := [[], []]
+	var w := PianoKeyboard.nominal_width()
+	for i in 640:
+		var x := (i / 639.0 - 0.5) * (w + 0.04)
+		var in_black := false
+		for n in range(21, 109):
+			in_black = in_black or PianoKeyboard.is_black(n) and absf(PianoKeyboard.key_center_x(n) - w / 2.0 - x) < 0.006
+		for j in 80:
+			var z := 0.02 - j * 0.0022
+			var hand := x > hand_from and x < hand_to
+			if hand:
+				layers[1].append([Vector3(x, 0.05, z), 110])
+			elif in_black and z < -0.055 and z > -0.15:
+				layers[1].append([Vector3(x, 0.022, z), 40])
+			else:
+				var white := z < 0.0 and z > -0.15 and absf(x) < w / 2.0
+				layers[0].append([Vector3(x, 0.012, z), (200 if z > -0.055 else 170) if white else 30])
+	for layer: Array in layers:
+		var pts := PackedVector3Array()
+		for e: Array in layer:
+			pts.append(e[0])
+		var xy := KeyboardFinder.project(pts, at, cam)
+		for i in layer.size():
+			var px := floori(xy[i * 2])
+			var py := floori(xy[i * 2 + 1])
+			if px >= 0 and py >= 0 and px < size - 1 and py < size - 1:
+				for o: int in [0, 1, size, size + 1]:
+					img[py * size + px + o] = layer[i][1]
+	return Image.create_from_data(size, size, false, Image.FORMAT_L8, img)
+
+
+func _test_keyboard_finder() -> void:
+	print("-- keyboard finder")
+	var kb := Transform3D(Basis(Vector3.UP, 0.3), Vector3(0.2, 0.7, -0.5))
+	var cams := []
+	for x: float in [-0.055, 0.055]:   # above the keys, looking down
+		var eye := kb * Vector3(x, 0.50, 0.10)
+		var z := (kb * Vector3(x * 2.0, 0, -0.06) - eye).normalized()
+		var side := kb.basis.x
+		cams.append({"lens": [165.0, 165.0, 263.5, 263.5, 0.035, -0.01, -0.002, -0.0004], "at": Transform3D(Basis(side, z.cross(side).normalized(), z).orthonormalized(), eye)})
+	var pictures := [_draw_keyboard(kb, cams[1], 0.05, 0.20), _draw_keyboard(kb, cams[0], 0.05, 0.20)]   # in any order, a hand in the way
+	var guess := kb * Transform3D(Basis(Vector3.UP, 0.015), Vector3(0.028, -0.006, 0.012))
+	var r := KeyboardFinder.find(pictures, cams, guess)
+	_check(r["ok"], "found from 3 cm away, with a hand on the keys %s" % r["why"])
+	if r.has("at"):
+		var off := maxf((r["at"] * Vector3(-0.6, 0, 0)).distance_to(kb * Vector3(-0.6, 0, 0)), (r["at"] * Vector3(0.6, 0, 0)).distance_to(kb * Vector3(0.6, 0, 0)))
+		_check(off < 0.006, "at most %.1f mm off at the ends" % (off * 1000.0))
+	var far_off := kb * Transform3D(Basis(Vector3.UP, 0.3), Vector3(-0.2, -0.12, 0.09))
+	_check(not KeyboardFinder.find(pictures, cams, far_off)["ok"], "25 cm away and turned: not found by the quick look")
+	r = KeyboardFinder.search(pictures, cams, [far_off])
+	_check(r["ok"] and (r["at"].origin as Vector3).distance_to(kb.origin) < 0.008, "but by the wide search %s" % r["why"])
+	var empty := Image.create(528, 528, false, Image.FORMAT_L8)
+	_check(not KeyboardFinder.find([empty, empty], cams, guess)["ok"], "nothing found in dark pictures")
+	var covered := [_draw_keyboard(kb, cams[0], -0.7, 0.35)]
+	_check(not KeyboardFinder.find(covered, cams, guess)["ok"], "not trusted when most keys are covered")
 
 
 func _load_session(file: String) -> PracticeSession:
@@ -528,6 +608,7 @@ func _test_page_sizes() -> void:
 		TranslationServer.set_locale(lang)
 		var ui := AppUI.new()
 		add_child(ui)
+		ui._setup_status.text = "That didn't work. Is the password right?"
 		var too_big := []
 		for page: String in ui._states:
 			ui.show_state(page)
