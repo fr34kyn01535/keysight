@@ -19,6 +19,7 @@ func _ready() -> void:
 	_test_legacy_files()
 	_test_piano_sound()
 	_test_place()
+	_test_input()
 	_test_modifiers()
 	_test_variants()
 	_test_points()
@@ -417,6 +418,24 @@ func _test_piano_sound() -> void:
 
 
 ## A calibration from another room must not leave the user without a menu.
+func _test_input() -> void:
+	print("-- keys and speed")
+	var mm := MidiMonitor.new()   # not in the tree: opens nothing
+	var ons := []
+	mm.note_on.connect(func(n: int, _v: int, _c: int) -> void: ons.append(n))
+	for press in 2:
+		for ch in 2:
+			mm._handle_on(60, 80, ch)
+		mm._handle_on(64, 80, 0)
+		for ch in 2:
+			mm._handle_off(60, ch)
+		mm._handle_off(64, 0)
+	_check(ons == [60, 64, 60, 64], "a key sent on two channels counts once, repeated keys still count")
+	mm.free()
+	_check(is_equal_approx(PracticeSession.next_speed(0.95, true), 1.0) and is_equal_approx(PracticeSession.next_speed(1.05, false), 1.0)
+		and is_equal_approx(PracticeSession.next_speed(0.9, true), 1.0) and is_equal_approx(PracticeSession.next_speed(1.1, false), 1.0), "the speed always stops at 100 %")
+
+
 func _test_place() -> void:
 	print("-- place of the keyboard")
 	var main := load("res://scripts/main.gd")

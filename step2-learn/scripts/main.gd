@@ -841,7 +841,7 @@ func _on_ui(id: String, arg: Variant) -> void:
 			screen_tilt = clampf(screen_tilt - 4.0, -20.0, 30.0)
 			_layout_screen()
 		"slower", "faster", "tempo_reset":
-			session.speed = 1.0 if id == "tempo_reset" else session.speed + (0.1 if id == "faster" else -0.1)
+			session.speed = 1.0 if id == "tempo_reset" else PracticeSession.next_speed(session.speed, id == "faster")
 			if preview_on and _preview_t == INF:
 				_start_preview()   # hear the new speed
 		"keys":

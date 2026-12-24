@@ -17,6 +17,8 @@ const RESCAN_INTERVAL := 3.0
 
 var devices := PackedStringArray()
 var held := {}                 # note -> velocity
+var _held_since := {}          # note -> [msec, channel]
+var _told_double := false
 var total_note_ons := 0
 var total_note_offs := 0
 var total_events := 0
@@ -123,6 +125,16 @@ func _input(event: InputEvent) -> void:
 
 
 func _handle_on(note: int, velocity: int, channel: int) -> void:
+	# Some pianos send every key twice (layers or zones on several channels). A key
+	# that hasn't been released can't be pressed again; after a second we assume that
+	# the release was lost.
+	var now := Time.get_ticks_msec()
+	if held.has(note) and now - int(_held_since[note][0]) < 1000:
+		if not _told_double:
+			_told_double = true
+			raw_event.emit("[midi] this piano sends keys twice (channels %d and %d), the second one is ignored" % [_held_since[note][1] + 1, channel + 1])
+		return
+	_held_since[note] = [now, channel]
 	total_note_ons += 1
 	held[note] = velocity
 	max_polyphony = maxi(max_polyphony, held.size())

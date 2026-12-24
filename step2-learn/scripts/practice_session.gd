@@ -53,6 +53,12 @@ var _started_real_msec := 0
 var summary := {}              # last analysis, for the results card
 
 
+## The next full 10 % up or down, so that 100 % is never skipped.
+static func next_speed(from: float, up: bool) -> float:
+	var tens := from * 10.0
+	return (floorf(tens + 0.01) + 1.0 if up else ceilf(tens - 0.01) - 1.0) / 10.0
+
+
 func load_song(s: MidiSong) -> void:
 	song = s
 	notes.clear()

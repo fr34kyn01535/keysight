@@ -11,6 +11,7 @@ run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.6", "Mobile")
 config/use_custom_user_dir=true
 config/custom_user_dir_name="KeySight"
+run/flush_stdout_on_print=true
 
 [audio]
 
@@ -38,3 +39,7 @@ openxr/enabled=true
 openxr/startup_alert=false
 openxr/environment_blend_mode=0
 shaders/enabled=true
+
+[debug]
+
+file_logging/enable_file_logging.pc=false
