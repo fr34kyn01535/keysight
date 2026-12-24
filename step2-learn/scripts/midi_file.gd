@@ -21,6 +21,8 @@ var time_sig := Vector2i(4, 4)       # from FF 58, default 4/4
 var key_sig := -99                   # FF 59: number of sharps (+) or flats (-); -99 = unknown
 var key_minor := false
 var last_tick := 0
+## Markers "Short" and "Normal" (FF 06): where these lengths of a long song end, in ticks.
+var ends := {}
 
 ## Tempo at the start, in quarter notes per minute.
 func bpm() -> float:
@@ -107,6 +109,10 @@ func _parse_track(b: PackedByteArray, pos: int, end: int, track: int, out: Array
 				var sf := b[mpos]
 				key_sig = sf - 256 if sf > 127 else sf
 				key_minor = b[mpos + 1] == 1
+			elif mtype == 0x06:
+				var mark := b.slice(mpos, mpos + mlen).get_string_from_ascii()
+				if mark in ["Short", "Normal"] and tick > 0:
+					ends[mark] = tick
 			if mtype == 0x51 and mlen == 3:
 				_tempo.append([tick, (b[mpos] << 16) | (b[mpos + 1] << 8) | b[mpos + 2]])
 			elif mtype == 0x2F:

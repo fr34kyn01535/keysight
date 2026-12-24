@@ -273,7 +273,7 @@ func _test_notation() -> void:
 	var durs := []
 	for e in first:
 		durs.append(e["dur"])
-	_check(durs == [4, 4, 4, 4], "first bar right hand = four quarter notes: %s" % [durs])
+	_check(durs == [4.0, 4.0, 4.0, 4.0], "first bar right hand = four quarter notes: %s" % [durs])
 	_check(m.bars.size() == 16, "16 bars")
 	# Accidentals within a bar: F#4 and then F4 -> natural sign
 	var acc_notes: Array = [
@@ -458,7 +458,7 @@ func _test_variants() -> void:
 					for i in range(1, s.notes.size()):
 						sorted = sorted and s.notes[i]["start"] >= s.notes[i - 1]["start"] - 0.0001
 					var fine := not s.notes.is_empty() and sorted
-					if level == SongVariant.FULL and length == SongVariant.LONG:
+					if level == SongVariant.FULL and length == SongVariant.LONG and full.ends.is_empty():
 						fine = fine and s.notes.size() == 2 * full.notes.size() and s.duration > 1.7 * full.duration
 					if length == SongVariant.SHORT:
 						fine = fine and s.duration <= full.duration + 0.01
@@ -471,6 +471,22 @@ func _test_variants() -> void:
 	_check(ok, "every song in every level and length (fewest notes: %d)" % least)
 	var a := MidiSong.load_file(_song_path("03 Ode to Joy (Beethoven).mid"))
 	SongVariant.apply(a, SongVariant.FULL, SongVariant.LONG)
+	var secs: Array[int] = []
+	var last: Array[int] = []
+	for length in 3:
+		var e := MidiSong.load_file(_song_path("04 Fur Elise (Beethoven).mid"))
+		SongVariant.apply(e, SongVariant.FULL, length)
+		secs.append(roundi(e.duration))
+		last.append(e.notes[-1]["pitch"])
+		if length == SongVariant.LONG:
+			var m := ScoreModel.new()
+			m.build(e, e.notes)
+			var fast: Array = m.bars[52]["staves"][0]   # C5 G5 G4 G5 ... in 32nds
+			_check(fast.size() == 12 and fast.all(func(v: Dictionary) -> bool: return v["dur"] == 0.5 and v["heads"].size() == 1), "sheet music shows 32nds one by one")
+			var run: Array = m.bars[101]["staves"][0]
+			_check(run.size() == 9 and run.all(func(v: Dictionary) -> bool: return v["dur"] == 1.0) and run.filter(func(v: Dictionary) -> bool: return v["three"]).size() == 3, "sheet music shows triplets")
+	_check(secs[0] < 25 and secs[1] > 55 and secs[1] < 65 and secs[2] > 165, "a long song says where short and normal end: %s s" % [secs])
+	_check(last.all(func(p: int) -> bool: return p % 12 == 9), "each of these lengths ends on the home note A")
 	var half := a.notes.size() / 2
 	_check(is_equal_approx(a.notes[half]["start"] - a.notes[0]["start"], a.ticks_to_seconds(a.last_tick) / 2.0) or a.notes[half]["pitch"] == a.notes[0]["pitch"], "long: the second time begins like the first")
 

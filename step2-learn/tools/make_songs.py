@@ -1,13 +1,14 @@
 """Generates the bundled practice songs as Standard MIDI Files (format 1).
 
 All pieces are public-domain compositions; the arrangements below are written
-for KeySight and released under the project's MIT licence.
+for KeySight (Fur Elise follows a public-domain edition, see there) and released under the project's MIT licence.
 Track 1 = tempo, track 2 = right hand, track 3 = left hand.
 
 Usage: python make_songs.py   (writes into ../songs)
 """
 import os
 import struct
+from fractions import Fraction
 
 TPQ = 480
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "songs")
@@ -33,7 +34,7 @@ def voice(spec, beat=1.0):
     out = []
     for tok in spec.split():
         name, d = tok.split(":")
-        d = float(d) * beat
+        d = float(Fraction(d)) * beat   # '1', '.5' or '2/3'
         if name != "r":
             out.append((t, d, [pitch(p) for p in name.split("+")]))
         t += d
@@ -81,11 +82,17 @@ def category(fname):
     return "Classical" if n in (3, 4, 8, 9) else "Traditional"
 
 
-def write(fname, title, bpm, right, left, num=4, den=4):
+def write(fname, title, bpm, right, left, num=4, den=4, ends=None):
+    """ends: {"Short": n, "Normal": n}, where these lengths of the song stop, in sixteenths."""
     us = int(60_000_000 / bpm)
     tempo = b"\x00\xff\x03" + vlq(len(title)) + title.encode()
     tempo += b"\x00\xff\x51\x03" + us.to_bytes(3, "big")
     tempo += b"\x00\xff\x58\x04" + bytes([num, {2: 1, 4: 2, 8: 3}[den], 24, 8])
+    last = 0
+    for name, at in sorted((ends or {}).items(), key=lambda e: e[1]):
+        tick = at * TPQ // 4
+        tempo += vlq(tick - last) + b"\xff\x06" + vlq(len(name)) + name.encode()
+        last = tick
     tempo += b"\x00\xff\x2f\x00"
     head = b"MThd" + struct.pack(">IHHH", 6, 1, 3, TPQ)
     body = (b"MTrk" + struct.pack(">I", len(tempo)) + tempo
@@ -145,31 +152,102 @@ def ode_to_joy():
 
 
 def fur_elise():
-    """Beethoven, Bagatelle WoO 59, opening section (3/8). Unit = sixteenth note."""
-    s = 0.25   # a sixteenth note in quarter notes
-    rh_spec = ("E5:1 D#5:1 "
-               "E5:1 D#5:1 E5:1 B4:1 D5:1 C5:1 "
-               "A4:2 r:1 C4:1 E4:1 A4:1 "
-               "B4:2 r:1 E4:1 G#4:1 B4:1 "
-               "C5:2 r:1 E4:1 E5:1 D#5:1 "
-               "E5:1 D#5:1 E5:1 B4:1 D5:1 C5:1 "
-               "A4:2 r:1 C4:1 E4:1 A4:1 "
-               "B4:2 r:1 E4:1 C5:1 B4:1 "
-               "A4:6")
-    # Pickup: the first two sixteenths fall at the end of bar 1.
-    pickup_shift = 4 * s
-    rh = [(t + pickup_shift, d, p) for t, d, p in voice(rh_spec, s)]
-    bar = 6.0 * s
-    start = 2 * s + bar + pickup_shift   # pickup + first bar of sixteenths
-    lh = []
-    for i, chord in enumerate([("A2", "E3", "A3"), ("E2", "E3", "G#3"), ("A2", "E3", "A3"),
-                               None, ("A2", "E3", "A3"), ("E2", "E3", "G#3"), ("A2", "E3", "A3")]):
-        if chord is None:
-            continue
-        t0 = start + i * bar
-        for k, n in enumerate(chord):
-            lh.append((t0 + k * s, s, [pitch(n)]))
-    write("04 Fur Elise - opening (Beethoven).mid", "Fur Elise (opening)", 66, rh, lh, 3, 8)
+    """Beethoven, Bagatelle WoO 59, the whole piece (3/8). Unit = sixteenth note.
+
+    Notes after the public-domain edition of the Mutopia Project
+    (Mutopia-2015/08/18-931, typeset by Stelios Samelis from Breitkopf & Haertel, 1888).
+    a and b are played twice, each time with its own last bar.
+    """
+    rh_a = (
+        "E5:1 D#5:1 | E5:1 D#5:1 E5:1 B4:1 D5:1 C5:1 | A4:2 r:1 C4:1 E4:1 A4:1 | B4:2 r:1 E4:1 "
+        "G#4:1 B4:1 | C5:2 r:1 E4:1 E5:1 D#5:1 | E5:1 D#5:1 E5:1 B4:1 D5:1 C5:1 | A4:2 r:1 C4:1 "
+        "E4:1 A4:1 | B4:2 r:1 E4:1 C5:1 B4:1")
+    rh_a_ends = ["A4:4", "A4:2 r:1 B4:1 C5:1 D5:1"]
+    rh_b = (
+        "E5:3 G4:1 F5:1 E5:1 | D5:3 F4:1 E5:1 D5:1 | C5:3 E4:1 D5:1 C5:1 | B4:2 r:1 E4:1 E5:1 "
+        "r:1 | r:1 E5:1 E6:1 r:1 r:1 D#5:1 | E5:2 r:1 D#5:1 E5:1 D#5:1 | E5:1 D#5:1 E5:1 B4:1 "
+        "D5:1 C5:1 | A4:2 r:1 C4:1 E4:1 A4:1 | B4:2 r:1 E4:1 G#4:1 B4:1 | C5:2 r:1 E4:1 E5:1 "
+        "D#5:1 | E5:1 D#5:1 E5:1 B4:1 D5:1 C5:1 | A4:2 r:1 C4:1 E4:1 A4:1 | B4:2 r:1 E4:1 C5:1 "
+        "B4:1")
+    rh_b_ends = ["A4:2 r:1 B4:1 C5:1 D5:1", "A4:2 r:1 E4+C5:1 F4+C5:1 E4+G4+C5:1"]
+    rh_c = (
+        "F4:.5 A4:.5 C5:3 F5:1.5 E5:.5 | E5:2 D5:2 Bb5:1.5 A5:.5 | A5:1 G5:1 F5:1 E5:1 D5:1 C5:1 "
+        "| Bb4:2 A4:1.5 Bb4:.5 A4:.5 G4:.5 A4:.5 Bb4:.5 | C5:4 D5:1 D#5:1 | E5:3 E5:1 F5:1 A4:1 "
+        "| C5:4 D5:1.5 B4:.5 | C5:.5 G5:.5 G4:.5 G5:.5 A4:.5 G5:.5 B4:.5 G5:.5 C5:.5 G5:.5 D5:.5 "
+        "G5:.5 | E5:.5 G5:.5 C6:.5 B5:.5 A5:.5 G5:.5 F5:.5 E5:.5 D5:.5 G5:.5 F5:.5 D5:.5 | C5:.5 "
+        "G5:.5 G4:.5 G5:.5 A4:.5 G5:.5 B4:.5 G5:.5 C5:.5 G5:.5 D5:.5 G5:.5 | E5:.5 G5:.5 C6:.5 "
+        "B5:.5 A5:.5 G5:.5 F5:.5 E5:.5 D5:.5 G5:.5 F5:.5 D5:.5 | E5:.5 F5:.5 E5:.5 D#5:.5 E5:.5 "
+        "B4:.5 E5:.5 D#5:.5 E5:.5 B4:.5 E5:.5 D#5:.5 | E5:3 B4:1 E5:1 D#5:1 | E5:3 B4:1 E5:1 "
+        "D#5:1 | E5:1 D#5:1 E5:1 D#5:1 E5:1 D#5:1 | E5:1 D#5:1 E5:1 B4:1 D5:1 C5:1 | A4:2 r:1 "
+        "C4:1 E4:1 A4:1 | B4:2 r:1 E4:1 G#4:1 B4:1 | C5:2 r:1 E4:1 E5:1 D#5:1 | E5:1 D#5:1 E5:1 "
+        "B4:1 D5:1 C5:1 | A4:2 r:1 C4:1 E4:1 A4:1 | B4:2 r:1 E4:1 C5:1 B4:1 | A4:2 r:1 B4:1 C5:1 "
+        "D5:1 | E5:3 G4:1 F5:1 E5:1 | D5:3 F4:1 E5:1 D5:1 | C5:3 E4:1 D5:1 C5:1 | B4:2 r:1 E4:1 "
+        "E5:1 r:1 | r:1 E5:1 E6:1 r:1 r:1 D#5:1 | E5:1 r:1 r:1 D#5:1 E5:1 D#5:1 | E5:1 D#5:1 "
+        "E5:1 B4:1 D5:1 C5:1 | A4:2 r:1 C4:1 E4:1 A4:1 | B4:2 r:1 E4:1 G#4:1 B4:1 | C5:2 r:1 "
+        "E4:1 E5:1 D#5:1 | E5:1 D#5:1 E5:1 B4:1 D5:1 C5:1 | A4:2 r:1 C4:1 E4:1 A4:1 | B4:2 r:1 "
+        "E4:1 C5:1 B4:1 | A4:2 r:2 r:2 | E4+G4+Bb4+C#5:6 | F4+A4+D5:4 C#5+E5:1 D5+F5:1 | "
+        "G#4+D5+F5:4 G#4+D5+F5:2 | A4+C5+E5:6 | F4+D5:4 E4+C5:1 D4+B4:1 | C4+F#4+A4:4 C4+A4:2 | "
+        "C4+A4:2 E4+C5:2 D4+B4:2 | C4+A4:6 | E4+G4+Bb4+C#5:6 | F4+A4+D5:4 C#5+E5:1 D5+F5:1 | "
+        "D5+F5:4 D5+F5:2 | D5+F5:6 | G4+D#5:4 F4+D5:1 D#4+C5:1 | D4+F4+Bb4:4 D4+F4+A4:2 | "
+        "D4+F4+G#4:4 D4+F4+G#4:2 | C4+E4+A4:4 r:2 | E4+B4:2 r:2 r:2 | A3:2/3 C4:2/3 E4:2/3 "
+        "A4:2/3 C5:2/3 E5:2/3 D5:2/3 C5:2/3 B4:2/3 | A4:2/3 C5:2/3 E5:2/3 A5:2/3 C6:2/3 E6:2/3 "
+        "D6:2/3 C6:2/3 B5:2/3 | A5:2/3 C6:2/3 E6:2/3 A6:2/3 C7:2/3 E7:2/3 D7:2/3 C7:2/3 B6:2/3 | "
+        "Bb6:2/3 A6:2/3 G#6:2/3 G6:2/3 F#6:2/3 F6:2/3 E6:2/3 D#6:2/3 D6:2/3 | C#6:2/3 C6:2/3 "
+        "B5:2/3 Bb5:2/3 A5:2/3 G#5:2/3 G5:2/3 F#5:2/3 F5:2/3 | E5:1 D#5:1 E5:1 B4:1 D5:1 C5:1 | "
+        "A4:2 r:1 C4:1 E4:1 A4:1 | B4:2 r:1 E4:1 G#4:1 B4:1 | C5:2 r:1 E4:1 E5:1 D#5:1 | E5:1 "
+        "D#5:1 E5:1 B4:1 D5:1 C5:1 | A4:2 r:1 C4:1 E4:1 A4:1 | B4:2 r:1 E4:1 C5:1 B4:1 | A4:2 "
+        "r:1 B4:1 C5:1 D5:1 | E5:3 G4:1 F5:1 E5:1 | D5:3 F4:1 E5:1 D5:1 | C5:3 E4:1 D5:1 C5:1 | "
+        "B4:2 r:1 E4:1 E5:1 r:1 | r:1 E5:1 E6:1 r:1 r:1 D#5:1 | E5:1 r:1 r:1 D#5:1 E5:1 D#5:1 | "
+        "E5:1 D#5:1 E5:1 B4:1 D5:1 C5:1 | A4:2 r:1 C4:1 E4:1 A4:1 | B4:2 r:1 E4:1 G#4:1 B4:1 | "
+        "C5:2 r:1 E4:1 E5:1 D#5:1 | E5:1 D#5:1 E5:1 B4:1 D5:1 C5:1 | A4:2 r:1 C4:1 E4:1 A4:1 | "
+        "B4:2 r:1 E4:1 C5:1 B4:1 | A4:2 r:2")
+    lh_a = (
+        "r:2 | r:6 | A2:1 E3:1 A3:1 r:1 r:2 | E2:1 E3:1 G#3:1 r:1 r:2 | A2:1 E3:1 A3:1 r:1 r:2 | "
+        "r:6 | A2:1 E3:1 A3:1 r:1 r:2 | E2:1 E3:1 G#3:1 r:1 r:2")
+    lh_a_ends = ["A2:1 E3:1 A3:1 r:1", "A2:1 E3:1 A3:1 r:1 r:2"]
+    lh_b = (
+        "C3:1 G3:1 C4:1 r:1 r:2 | G2:1 G3:1 B3:1 r:1 r:2 | A2:1 E3:1 A3:1 r:1 r:2 | E2:1 E3:1 "
+        "E4:1 r:1 r:1 E4:1 | E5:1 r:1 r:1 D#5:1 E5:1 r:1 | r:1 D#5:1 E5:1 r:1 r:2 | r:6 | A2:1 "
+        "E3:1 A3:1 r:1 r:2 | E2:1 E3:1 G#3:1 r:1 r:2 | A2:1 E3:1 A3:1 r:1 r:2 | r:6 | A2:1 E3:1 "
+        "A3:1 r:1 r:2 | E2:1 E3:1 G#3:1 r:1 r:2")
+    lh_b_ends = ["A2:1 E3:1 A3:1 r:1 r:2", "A2:1 E3:1 A3:1 Bb3+C4:1 A3+C4:1 G3+Bb3+C4:1"]
+    lh_c = (
+        "F3:1 A3:1 C4:1 A3:1 C4:1 A3:1 | F3:1 Bb3:1 D4:1 Bb3:1 D4:1 Bb3:1 | F3:1 E4:1 "
+        "F3+G3+Bb3:1 E4:1 F3+G3+Bb3:1 E4:1 | F3:1 A3:1 C4:1 A3:1 C4:1 A3:1 | F3:1 A3:1 C4:1 A3:1 "
+        "C4:1 A3:1 | E3:1 A3:1 C4:1 A3:1 D3+D4:1 F3:1 | G3:1 E4:1 G3:1 E4:1 G3:1 F4:1 | C4+E4:2 "
+        "r:1 F4+G4:1 E4+G4:1 D4+F4+G4:1 | C4+E4+G4:2 F3+A3:2 G3+B3:2 | C4:2 r:1 F4+G4:1 E4+G4:1 "
+        "D4+F4+G4:1 | C4+E4+G4:2 F3+A3:2 G3+B3:2 | G#3+B3:2 r:2 r:2 | r:6 | r:6 | r:6 | r:6 | "
+        "A2:1 E3:1 A3:1 r:1 r:2 | E2:1 E3:1 G#3:1 r:1 r:2 | A2:1 E3:1 A3:1 r:1 r:2 | r:6 | A2:1 "
+        "E3:1 A3:1 r:1 r:2 | E2:1 E3:1 G#3:1 r:1 r:2 | A2:1 E3:1 A3:1 r:1 r:2 | C3:1 G3:1 C4:1 "
+        "r:1 r:2 | G2:1 G3:1 B3:1 r:1 r:2 | A2:1 E3:1 A3:1 r:1 r:2 | E2:1 E3:1 E4:1 r:1 r:1 E4:1 "
+        "| E5:1 r:1 r:1 D#5:1 E5:1 r:1 | r:1 D#5:1 E5:1 r:1 r:2 | r:6 | A2:1 E3:1 A3:1 r:1 r:2 | "
+        "E2:1 E3:1 G#3:1 r:1 r:2 | A2:1 E3:1 A3:1 r:1 r:2 | r:6 | A2:1 E3:1 A3:1 r:1 r:2 | E2:1 "
+        "E3:1 G#3:1 r:1 r:2 | A2:1 A2:1 A2:1 A2:1 A2:1 A2:1 | A2:1 A2:1 A2:1 A2:1 A2:1 A2:1 | "
+        "A2:1 A2:1 A2:1 A2:1 A2:1 A2:1 | A2:1 A2:1 A2:1 A2:1 A2:1 A2:1 | A2:1 A2:1 A2:1 A2:1 "
+        "A2:1 A2:1 | D2+A2:1 D2+A2:1 D2+A2:1 D2+A2:1 D2+A2:1 D2+A2:1 | D#2+A2:1 D#2+A2:1 "
+        "D#2+A2:1 D#2+A2:1 D#2+A2:1 D#2+A2:1 | E2+A2:1 E2+A2:1 E2+A2:1 E2+A2:1 E2+G#2:1 E2+G#2:1 "
+        "| A1+A2:1 A2:1 A2:1 A2:1 A2:1 A2:1 | A2:1 A2:1 A2:1 A2:1 A2:1 A2:1 | A2:1 A2:1 A2:1 "
+        "A2:1 A2:1 A2:1 | A2:1 A2:1 A2:1 A2:1 A2:1 A2:1 | Bb2:1 Bb2:1 Bb2:1 Bb2:1 Bb2:1 Bb2:1 | "
+        "Bb2:1 Bb2:1 Bb2:1 Bb2:1 Bb2:1 Bb2:1 | Bb2:1 Bb2:1 Bb2:1 Bb2:1 Bb2:1 Bb2:1 | B2:1 B2:1 "
+        "B2:1 B2:1 B2:1 B2:1 | C3:4 r:2 | E3+G#3:2 r:2 r:2 | A1:2 r:2 A3+C4+E4:2 | A3+C4+E4:2 "
+        "r:2 A3+C4+E4:2 | A3+C4+E4:2 r:2 A3+C4+E4:2 | A3+C4+E4:2 r:2 r:2 | r:6 | r:6 | A2:1 E3:1 "
+        "A3:1 r:1 r:2 | E2:1 E3:1 G#3:1 r:1 r:2 | A2:1 E3:1 A3:1 r:1 r:2 | r:6 | A2:1 E3:1 A3:1 "
+        "r:1 r:2 | E2:1 E3:1 G#3:1 r:1 r:2 | A2:1 E3:1 A3:1 r:1 r:2 | C3:1 G3:1 C4:1 r:1 r:2 | "
+        "G2:1 G3:1 B3:1 r:1 r:2 | A2:1 E3:1 A3:1 r:1 r:2 | E2:1 E3:1 E4:1 r:1 r:1 E4:1 | E5:1 "
+        "r:1 r:1 D#5:1 E5:1 r:1 | r:1 D#5:1 E5:1 r:1 r:2 | r:6 | A2:1 E3:1 A3:1 r:1 r:2 | E2:1 "
+        "E3:1 G#3:1 r:1 r:2 | A2:1 E3:1 A3:1 r:1 r:2 | r:6 | A2:1 E3:1 A3:1 r:1 r:2 | E2:1 E3:1 "
+        "G#3:1 r:1 r:2 | A1+A2:2 r:2")
+
+    def whole(a, a_ends, b, b_ends, c):
+        return " ".join([a, a_ends[0], a, a_ends[1], b, b_ends[0], b, b_ends[1], c]).replace("|", " ")
+
+    s = 0.25          # a sixteenth note in quarter notes
+    pickup = 4        # the first two sixteenths fall at the end of bar 1
+    rh, lh = [[(t + pickup * s, d, p) for t, d, p in voice(whole(*h), s)] for h in (
+        (rh_a, rh_a_ends, rh_b, rh_b_ends, rh_c), (lh_a, lh_a_ends, lh_b, lh_b_ends, lh_c))]
+    # Both cuts fall on the last chord of a section, before the lead into the next one.
+    write("04 Fur Elise (Beethoven).mid", "Fur Elise", 66, rh, lh, 3, 8,
+          {"Short": 16 * 6 + 3, "Normal": 44 * 6 + 3})
 
 
 # ---- Song pack: well-known tunes and Christmas carols

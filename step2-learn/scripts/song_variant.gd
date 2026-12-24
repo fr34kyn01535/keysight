@@ -13,7 +13,12 @@ static func apply(s: MidiSong, level: int, length: int, hand := -1) -> void:
 		return
 	if level != FULL:
 		_simplify(s, level, hand)
-	if length == SHORT:
+	var mark := "Short" if length == SHORT else "Normal"
+	if not s.ends.is_empty():
+		# A long song that says itself where to stop; "long" is all of it.
+		if length != LONG and s.ends.has(mark):
+			_cut(s, s.ends[mark])
+	elif length == SHORT:
 		_shorten(s)
 	elif length == LONG:
 		_repeat(s)
@@ -59,7 +64,10 @@ static func _shorten(s: MidiSong) -> void:
 	var keep := ceili(bars / 2.0)
 	if bars >= 8:
 		keep = ceili(keep / 4.0) * 4
-	var cut := keep * _bar(s)
+	_cut(s, keep * _bar(s))
+
+
+static func _cut(s: MidiSong, cut: int) -> void:
 	if cut >= s.last_tick:
 		return
 	var kept: Array[Dictionary] = []

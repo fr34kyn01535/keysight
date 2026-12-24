@@ -2,14 +2,15 @@ class_name ScoreModel
 extends RefCounted
 ## Converts the notes of a MIDI file to simple notation: bars,
 ## staves (right hand = treble clef, left hand = bass clef),
-## note values on a 16th grid, key signature and accidentals.
+## note values on a 16th grid (32nds and triplets where the notes need them), key signature and accidentals.
 ## Read-only; changes nothing in the song or the lesson.
 ##
 ## Approximation: MIDI has no real notation. Notes are quantised to
 ## sixteenths, notes across the bar line are cut off (no ties),
 ## and rests are filled in simply.
 
-const STD_VALUES := [16, 12, 8, 6, 4, 3, 2, 1]   # in sixteenths (12/6/3 = dotted)
+const STD_VALUES := [16, 12, 8, 6, 4, 3, 2, 1.5, 1, 0.5]   # in sixteenths (12/6/3/1.5 = dotted)
+const FINE := 12              # positions are counted in twelfths of a sixteenth
 
 # Krumhansl-Kessler key profiles.
 const MAJOR := [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88]
@@ -110,7 +111,8 @@ static func spell(pitch: int, key_fifths: int) -> Dictionary:
 	var letter := LETTER_PC.find(pc)
 	var alter := 0
 	if letter < 0:
-		if key_fifths >= 0:
+		# Without a key signature B flat is far more common than A sharp.
+		if key_fifths > 0 or (key_fifths == 0 and pc != 10):
 			letter = LETTER_PC.find(pc - 1)
 			alter = 1
 		else:
@@ -126,48 +128,77 @@ static func staff_pos(step: int, treble: bool) -> int:
 
 
 ## Reduces a duration (sixteenths) to the largest standard value that fits.
-static func note_value(dur16: int) -> int:
+static func note_value(dur16: float) -> float:
 	for v in STD_VALUES:
-		if v <= dur16:
+		if v <= dur16 + 0.01:
 			return v
-	return 1
+	return 0.5
+
+
+## Step of the grid (in twelfths of a sixteenth) for every eighth of one staff:
+## sixteenths, unless all its notes fit clearly better on 32nds or triplets.
+func _steps(notes: Array, hand: int) -> Dictionary:
+	var at := {}
+	for n: Dictionary in notes:
+		if n.has("start_tick") and n["hand"] == hand:
+			var p := float(n["start_tick"]) / grid
+			var w := floori((p + 0.1) / 2.0)
+			if not at.has(w):
+				at[w] = []
+			at[w].append(p - w * 2)
+	var out := {}
+	for w: int in at:
+		out[w] = FINE
+		for step: int in [FINE, FINE / 2, FINE * 2 / 3]:
+			if at[w].all(func(p: float) -> bool: return absf(p - snappedf(p, step / float(FINE))) < 0.08):
+				out[w] = step
+				break
+	return out
 
 
 func _layout(notes: Array) -> void:
 	var max_bar := 0
-	var per_staff := [{}, {}]   # staff -> {start16: [note_idx...]}
+	var per_staff := [{}, {}]   # staff -> {start in twelfths of a sixteenth: [note_idx...]}
+	var steps := [_steps(notes, 1), _steps(notes, 0)]
 	for i in notes.size():
 		var n: Dictionary = notes[i]
 		if not n.has("start_tick"):
 			continue
-		var s16 := roundi(float(n["start_tick"]) / grid)
+		var st := 0 if n["hand"] == 1 else 1
+		var p16 := float(n["start_tick"]) / grid
+		var step: int = steps[st][floori((p16 + 0.1) / 2.0)]
+		var s16 := roundi(p16 * FINE / step) * step
 		# MIDI notes are often played slightly shorter than written (legato gap):
 		# round up by a small margin.
 		var len16 := (float(n["end_tick"]) - float(n["start_tick"])) / grid
-		var e16 := s16 + maxi(1, roundi(len16 + 0.35))
-		var st := 0 if n["hand"] == 1 else 1
+		var len_fine := maxi(1, roundi(len16 + 0.35)) * FINE
+		if step != FINE:
+			len_fine = maxi(1, roundi(len16 * FINE / step + 0.2)) * step
 		if not per_staff[st].has(s16):
 			per_staff[st][s16] = []
-		per_staff[st][s16].append([i, e16 - s16])
-		max_bar = maxi(max_bar, int(s16 / bar_len))
+		per_staff[st][s16].append([i, len_fine])
+		max_bar = maxi(max_bar, int(s16 / (bar_len * FINE)))
 	for b in max_bar + 1:
 		bars.append({"staves": [[], []]})
 	var max_events := 0
-	var min_dur := 16
+	var min_dur := 16.0
 	for st in 2:
 		var starts: Array = per_staff[st].keys()
 		starts.sort()
 		for k in starts.size():
 			var s16: int = starts[k]
-			var bi := int(s16 / bar_len)
-			var pos := s16 - bi * bar_len
+			var bi := int(s16 / (bar_len * FINE))
+			var pos := s16 - bi * bar_len * FINE
 			var group: Array = per_staff[st][s16]
 			var dur := 9999
 			for g in group:
 				dur = mini(dur, g[1])
 			if k + 1 < starts.size():
 				dur = mini(dur, starts[k + 1] - s16)
-			dur = clampi(dur, 1, bar_len - pos)
+			dur = clampi(dur, 1, bar_len * FINE - pos)
+			# Two thirds of a sixteenth is written as a sixteenth under a "3".
+			var triplet: bool = steps[st][floori((float(s16) / FINE + 0.1) / 2.0)] == FINE * 2 / 3
+			var value := note_value(dur / float(FINE) * (1.5 if triplet else 1.0))
 			var heads: Array = []
 			for g in group:
 				var p: int = notes[g[0]]["pitch"]
@@ -175,8 +206,9 @@ func _layout(notes: Array) -> void:
 				heads.append({"pitch": p, "note": g[0], "letter": sp["letter"], "alter": sp["alter"],
 					"pos": staff_pos(sp["step"], st == 0), "acc": null})
 			heads.sort_custom(func(a, c): return a["pos"] < c["pos"])
-			bars[bi]["staves"][st].append({"pos": pos, "dur": note_value(dur), "rest": false, "heads": heads})
-			min_dur = mini(min_dur, note_value(dur))
+			bars[bi]["staves"][st].append({"pos": pos / float(FINE), "dur": value, "len": dur / float(FINE) if triplet else value,
+				"rest": false, "heads": heads, "three": triplet and pos % (FINE * 2) == FINE * 2 / 3})
+			min_dur = minf(min_dur, value)
 	# Accidentals per bar and filling in rests.
 	for bar in bars:
 		for st in 2:
@@ -186,7 +218,7 @@ func _layout(notes: Array) -> void:
 			bar["staves"][st] = _fill_rests(evs)
 			max_events = maxi(max_events, evs.size())
 	# Bars per page by density: sixteenths need more room.
-	var px_per16 := 22.0 if min_dur >= 4 else (28.0 if min_dur >= 2 else 40.0)
+	var px_per16 := 22.0 if min_dur >= 4 else (28.0 if min_dur >= 2 else (40.0 if min_dur >= 1 else 56.0))
 	bars_per_page = clampi(floori(1560.0 / (bar_len * px_per16 + 70.0)), 1, 4)
 
 
@@ -207,29 +239,28 @@ func _fill_rests(evs: Array) -> Array:
 	if evs.is_empty():
 		out.append({"pos": 0, "dur": bar_len, "rest": true, "whole_bar": true, "heads": []})
 		return out
-	var cursor := 0
+	var cursor := 0.0
 	for e in evs:
-		if e["pos"] > cursor:
+		if e["pos"] > cursor + 0.4:
 			out.append_array(_rests(cursor, e["pos"] - cursor))
 		out.append(e)
-		cursor = maxi(cursor, e["pos"] + e["dur"])
-	if cursor < bar_len:
+		cursor = maxf(cursor, e["pos"] + e["len"])
+	if cursor < bar_len - 0.4:
 		out.append_array(_rests(cursor, bar_len - cursor))
 	return out
 
 
 ## Rests per beat (simple): fill up to the next beat, then whole beats.
-func _rests(pos: int, length: int) -> Array:
+func _rests(pos: float, length: float) -> Array:
 	var out: Array = []
 	var beat := maxi(int(16 / den), 1)
-	while length > 0:
-		var v := 1
+	while length > 0.4:
+		var v := 0.5
 		for cand in [16, 8, 4, 2, 1]:
-			if cand <= length and pos % cand == 0 and (cand <= beat or pos % beat == 0):
+			if cand <= length and is_zero_approx(fmod(pos, cand)) and (cand <= beat or is_zero_approx(fmod(pos, beat))):
 				v = cand
 				break
-		if v > bar_len:
-			v = bar_len
+		v = minf(v, bar_len)
 		out.append({"pos": pos, "dur": v, "rest": true, "heads": []})
 		pos += v
 		length -= v

@@ -31,7 +31,11 @@ const FLAG8_UP := 0xE240
 const FLAG8_DOWN := 0xE241
 const FLAG16_UP := 0xE242
 const FLAG16_DOWN := 0xE243
+const FLAG32_UP := 0xE244
+const FLAG32_DOWN := 0xE245
 const REST := {16: 0xE4E3, 8: 0xE4E4, 4: 0xE4E5, 2: 0xE4E6, 1: 0xE4E7}
+const REST32 := 0xE4E8
+const TRIPLET := 0xE883
 const TIME_DIGIT0 := 0xE080
 const BRACE := 0xE000
 
@@ -182,10 +186,10 @@ func _digits(n: int, pos: Vector2) -> void:
 
 func _draw_event(e: Dictionary, local_bar: int, treble: bool) -> void:
 	var x := _x_for(local_bar, e["pos"])
-	var dur: int = e["dur"]
+	var dur: float = e["dur"]
 	if e["rest"]:
-		var rd := 16 if e.get("whole_bar", false) else dur
-		var base := rd
+		var rd := 16.0 if e.get("whole_bar", false) else dur
+		var base := 0
 		for v in [16, 8, 4, 2, 1]:
 			if v <= rd:
 				base = v
@@ -194,7 +198,7 @@ func _draw_event(e: Dictionary, local_bar: int, treble: bool) -> void:
 		var rx := x
 		if e.get("whole_bar", false):
 			rx = _bar_x[local_bar] + _bar_w / 2.0 - 0.6 * SP
-		_glyph(REST[base], Vector2(rx, _y(rpos, treble)), DIM)
+		_glyph(REST.get(base, REST32), Vector2(rx, _y(rpos, treble)), DIM)
 		return
 	var heads: Array = e["heads"]
 	# Make room for accidentals: shift the note slightly to the right.
@@ -204,8 +208,8 @@ func _draw_event(e: Dictionary, local_bar: int, treble: bool) -> void:
 			break
 	var base_val := dur
 	var dotted := false
-	if dur in [12, 6, 3]:
-		base_val = dur * 2 / 3
+	if dur in [12.0, 6.0, 3.0, 1.5]:
+		base_val = dur * 2.0 / 3.0
 		dotted = true
 	var head := HEAD_BLACK
 	if base_val >= 16:
@@ -259,10 +263,16 @@ func _draw_event(e: Dictionary, local_bar: int, treble: bool) -> void:
 	var y0 := y_lo if up else y_hi
 	var y1 := (y_hi - stem_len) if up else (y_lo + stem_len)
 	draw_line(Vector2(stem_x, y0), Vector2(stem_x, y1), INK, 2.4, true)
-	if base_val == 2 or base_val == 1:
-		var flag := (FLAG8_UP if up else FLAG8_DOWN) if base_val == 2 else (FLAG16_UP if up else FLAG16_DOWN)
+	if base_val < 3.0:
+		var flag := FLAG32_UP if up else FLAG32_DOWN
+		if base_val > 1.5:
+			flag = FLAG8_UP if up else FLAG8_DOWN
+		elif base_val > 0.8:
+			flag = FLAG16_UP if up else FLAG16_DOWN
 		_glyph(flag, Vector2(stem_x - (1.0 if up else 1.0), y1))
 
+	if e["three"]:
+		_glyph(TRIPLET, Vector2(stem_x - 0.6 * SP, y1 + (-0.5 if up else 1.5) * SP), DIM)
 
 func _head_color(h: Dictionary) -> Color:
 	var idx: int = h["note"]
