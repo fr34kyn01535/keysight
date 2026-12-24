@@ -541,3 +541,30 @@ msgstr ""
 
 msgid "Random"
 msgstr ""
+
+msgid "When you practise one hand, the app plays the notes of the other."
+msgstr ""
+
+msgid "Notes disappear before they reach the keys."
+msgstr ""
+
+msgid "The keys give no help, only the notes do."
+msgstr ""
+
+msgid "One wrong or missed note and the song starts again."
+msgstr ""
+
+msgid "At the end the song starts over."
+msgstr ""
+
+msgid "No modifiers"
+msgstr ""
+
+msgid "Point at a picture to see what it does."
+msgstr ""
+
+msgid "SONG"
+msgstr ""
+
+msgid "MENU"
+msgstr ""

@@ -17,6 +17,15 @@ const ACCENT_DARK := Color("0e2a20")
 const AMBER := Color("ffc145")
 const BAD := Color("ff5a5a")
 
+## id, name, explanation; the picture is LookIcon "mod" with the same index.
+const MODIFIERS := [
+	["accompany", "App plays the other hand", "When you practise one hand, the app plays the notes of the other."],
+	["fading", "Fading notes", "Notes disappear before they reach the keys."],
+	["no_hints", "Don't light up the keys", "The keys give no help, only the notes do."],
+	["strict", "Restart on a mistake", "One wrong or missed note and the song starts again."],
+	["loop", "Repeat the song", "At the end the song starts over."],
+]
+
 var font_regular: FontFile
 var font_bold: FontFile
 
@@ -35,6 +44,10 @@ var _sound_btn: Button
 var _volume_label: Button
 var _mod_btns := {}
 var _look_btns := {}
+var _explain_title: Label
+var _explain_text: Label
+var _focus: Button            # chosen with the piano or the arrow keys
+var _ring: Panel
 var _icons: Array[LookIcon] = []
 var _tabs := {}
 var _category_box: HFlowContainer
@@ -68,7 +81,100 @@ func _init() -> void:
 	score.position = Vector2(0, 128 + 12)
 	score.size = Vector2(W, H - 128 - 12)
 	add_child(score)
+	_ring = Panel.new()
+	_ring.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), 18, 0, Color.WHITE, 5))
+	_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ring.visible = false
+	add_child(_ring)
 	show_state("menu")
+
+
+# ---------------------------------------------------------------- without a pointer
+
+func _reachable(songs: bool) -> Array[Button]:
+	var list: Array[Button] = []
+	for b: Button in _states[_state].find_children("*", "Button", true, false):
+		if b.is_visible_in_tree() and not b.disabled and (songs or b.theme_type_variation != "SongRow"):
+			list.append(b)
+	return list
+
+
+## Start with the button you most likely want: Start, Restart, Done ...
+func _focus_first() -> void:
+	var list := _reachable(false)
+	for b in list:
+		if b.theme_type_variation == "Primary":
+			_set_focus(b)
+			return
+	if not list.is_empty():
+		_set_focus(list[0])
+
+
+func _has_focus() -> bool:
+	return is_instance_valid(_focus) and _focus.is_visible_in_tree() and not _focus.disabled
+
+
+func _set_focus(b: Button) -> void:
+	_focus = b
+	_ring.visible = b != null
+	if b != null and b.theme_type_variation == "SongRow":
+		_ensure_visible(b)
+	_explain(null)
+
+
+## One button on or back, through the whole panel. Songs have keys of their own.
+func focus_step(step: int) -> void:
+	var list := _reachable(false)
+	if not _has_focus() or not list.has(_focus):
+		_focus_first()
+	else:
+		_set_focus(list[posmod(list.find(_focus) + step, list.size())])
+
+
+## To the nearest button in a direction (arrow keys).
+func focus_towards(dir: Vector2) -> void:
+	if not _has_focus():
+		_focus_first()
+		return
+	var from := _focus.get_global_rect().get_center()
+	var in_songs := _focus.theme_type_variation == "SongRow"
+	var best: Button = null
+	var best_cost := INF
+	for b in _reachable(true):
+		if b == _focus:
+			continue
+		var to := b.get_global_rect().get_center()
+		if b.theme_type_variation == "SongRow" and not (in_songs and dir.x == 0.0) and not _song_scroll.get_global_rect().has_point(to):
+			continue   # scrolled out of sight
+		var along := (to - from).dot(dir)
+		var cost := along + 2.5 * absf((to - from).dot(dir.orthogonal()))
+		if along > 5.0 and cost < best_cost:
+			best = b
+			best_cost = cost
+	if best != null:
+		_set_focus(best)
+
+
+func focus_press() -> void:
+	if not _has_focus():
+		_focus_first()
+	if not _has_focus():
+		return
+	var b := _focus
+	if b.toggle_mode:
+		b.button_pressed = b.button_group != null or not b.button_pressed
+	b.pressed.emit()
+
+
+func _process(_delta: float) -> void:
+	if _focus == null:
+		return
+	if not _has_focus():
+		_set_focus(null)
+		return
+	var r := _focus.get_global_rect().grow(5)
+	_ring.position = r.position
+	_ring.size = r.size
 
 
 # ---------------------------------------------------------------- theme
@@ -342,13 +448,58 @@ func _build_modifiers(box: VBoxContainer) -> void:
 	box.add_child(_label("PRACTICE SPEED", "Caption"))
 	box.add_child(_buttons([_button("-", "slower"), _tempo_label, _button("+", "faster")]))
 	_tempo_label.size_flags_stretch_ratio = 2.2
-	for m in [["accompany", "App plays the other hand"], ["fading", "Fading notes"], ["no_hints", "Don't light up the keys"],
-			["strict", "Restart on a mistake"], ["loop", "Repeat the song"]]:
-		var b := _toggle(m[1], "mod", m[0])
-		b.custom_minimum_size = Vector2(0, 66)
-		b.add_theme_font_size_override("font_size", 28)
-		box.add_child(b)
+	box.add_child(_spacer(4))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	box.add_child(grid)
+	for i in MODIFIERS.size():
+		var m: Array = MODIFIERS[i]
+		var b := _toggle("", "mod", m[0])
+		b.custom_minimum_size = Vector2(156, 112)
+		_add_icon(b, "mod", i, -7)
+		b.mouse_entered.connect(_explain.bind(b))
+		b.mouse_exited.connect(_explain.bind(null))
+		b.set_meta("explain", [m[1], m[2]])
+		grid.add_child(b)
 		_mod_btns[m[0]] = b
+	box.add_child(_spacer(4))
+	_explain_title = _label("", "", 30)
+	_explain_text = _label("", "Muted", 25)
+	for l: Label in [_explain_title, _explain_text]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(l)
+
+
+## One place under the pictures says what a modifier does; without a picture
+## under the pointer it lists the ones that are on.
+func _explain(b: Button) -> void:
+	if b == null and _focus != null and _focus.has_meta("explain"):
+		b = _focus
+	if b != null:
+		_explain_title.text = tr(b.get_meta("explain")[0])
+		_explain_text.text = tr(b.get_meta("explain")[1])
+		return
+	var on := PackedStringArray()
+	for m: Array in MODIFIERS:
+		if _mod_btns[m[0]].button_pressed:
+			on.append(tr(m[1]))
+	_explain_title.text = tr("No modifiers") if on.is_empty() else ""
+	_explain_text.text = tr("Point at a picture to see what it does.") if on.is_empty() else "\n".join(on)
+
+
+func _add_icon(b: Button, kind: String, i: int, bottom: int) -> LookIcon:
+	var icon := LookIcon.new(kind, i)
+	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	icon.offset_left = 7
+	icon.offset_right = -7
+	icon.offset_top = 7
+	icon.offset_bottom = bottom
+	b.add_child(icon)
+	_icons.append(icon)
+	return icon
 
 
 ## Buttons with a drawing. The value goes to `id`, as it is or as {key: value}.
@@ -363,14 +514,7 @@ func _pictures(kind: String, texts: Array, id: String, key: String, height: int)
 		b.custom_minimum_size = Vector2(0, height)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.clip_text = true
-		var icon := LookIcon.new(kind, i)
-		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		icon.offset_left = 7
-		icon.offset_right = -7
-		icon.offset_top = 7
-		icon.offset_bottom = -7 if texts[i] == "" else -36
-		b.add_child(icon)
-		_icons.append(icon)
+		_add_icon(b, kind, i, -7 if texts[i] == "" else -36)
 		row.add_child(b)
 		_seg[kind][i] = b
 	return row
@@ -530,7 +674,10 @@ func set_options(o: Dictionary) -> void:
 	_preview_btn.disabled = o["sound_disabled"]
 	for m: String in _mod_btns:
 		_mod_btns[m].button_pressed = o["mods"].get(m, false)
+	if not _mod_btns.values().any(func(b: Button) -> bool: return b.is_hovered()):
+		_explain(null)
 	_mod_btns["accompany"].disabled = o["sound_disabled"] or o["hand"] < 0   # nothing to play when you play both hands
+	_mod_btns["accompany"].get_child(0).modulate.a = 0.35 if _mod_btns["accompany"].disabled else 1.0
 	_volume_label.text = "%d%%" % roundi(o["volume"] * 100)
 	if o["calib"] and not _calib_btn.button_pressed:
 		_show_tab("options")

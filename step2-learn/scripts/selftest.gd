@@ -424,6 +424,14 @@ func _test_modifiers() -> void:
 	p.free()
 	var ui := AppUI.new()
 	ui._show_tab("options")
+	add_child(ui)
+	ui.focus_step(1)
+	_check(ui._focus != null and ui._focus.text == "Start", "without a pointer: begins at Start")
+	var seen := {}
+	for i in 60:
+		ui.focus_step(1)
+		seen[ui._focus] = true
+	_check(seen.size() == ui._reachable(false).size(), "one key forward reaches every button (%d)" % seen.size())
 	_check(ui._tabs["options"].visible and not ui._tabs["mods"].visible and not ui._seg["tab"]["mods"].button_pressed, "menu: one tab at a time")
 	ui.free()
 	NoteHighway.palette = NoteHighway.RAINBOW

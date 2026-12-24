@@ -106,7 +106,9 @@ func _ready() -> void:
 	piano = PianoSound.new()
 	add_child(piano)
 	_log("[sound] %d piano samples" % piano.load_samples([OS.get_executable_path().get_base_dir().path_join("piano"), "res://piano"]))
-	midi.note_on.connect(piano.note_on)   # first, so the sound isn't delayed by the drawing
+	midi.note_on.connect(func(note: int, vel: int, ch: int) -> void:
+		if not (key_nav.visible and KeyNav.KEYS.has(note)):   # keys that operate the menu are silent
+			piano.note_on(note, vel, ch))   # first, so the sound isn't delayed by the drawing
 	midi.note_off.connect(piano.note_off)
 	midi.control_change.connect(piano.control_change)
 	midi.note_on.connect(_on_note_on)
@@ -223,6 +225,9 @@ func _build_scene() -> void:
 	highway = NoteHighway.new(keyboard)
 	highway.name = "NoteHighway"
 	keyboard.add_child(highway)
+	key_nav = KeyNav.new(keyboard)
+	key_nav.pressed.connect(_on_key_nav)
+	keyboard.add_child(key_nav)
 
 	# Panel above the music stand, tilted slightly towards the eyes.
 	screen = VrScreen.new(SCREEN_W, SCREEN_H)
@@ -472,6 +477,7 @@ func _set_state(st: String) -> void:
 	_stop_app_notes()
 	_stop_preview()
 	ui_state = st
+	_paused_by_keys = false
 	ui.show_state(st)
 	highway.visible = st in ["lesson", "menu"] and view_mode != 1
 	highway.clear()
@@ -483,6 +489,8 @@ func _start_lesson() -> void:
 		return
 	session.restart()
 	keyboard.release_all()
+	_pause_keys_free = not session.notes.any(func(n: Dictionary) -> bool: return n["pitch"] in KeyNav.PAUSE_KEYS)
+	_pause_keys_down.clear()
 	_set_state("lesson")
 	# In wait mode the clock starts on the first correct key.
 	session.playing = not session.wait_mode
@@ -535,6 +543,7 @@ func _toggle_play() -> void:
 				_start_lesson()
 			else:
 				session.toggle_play()
+				_paused_by_keys = false
 	_update_hud(true)
 
 
@@ -554,22 +563,33 @@ func _on_devices_changed(devices: PackedStringArray) -> void:
 	_refresh_options()
 
 
+var key_nav: KeyNav
+var _pause_keys_free := false     # the song doesn't use the two lowest white keys
+var _pause_keys_down := {}
+var _paused_by_keys := false
+
+
 func _on_note_on(note: int, vel: int, _ch: int) -> void:
 	if calibrating:
 		keyboard.set_key(note, true, vel)
 		_calibration_sample(note)
 		return
+	if key_nav.note_on(note):
+		keyboard.flash(note, COLOR_OK)
+		return
+	if ui_state == "lesson" and _pause_keys_free and note in KeyNav.PAUSE_KEYS:
+		# Both together pause; on their own they are not in this song.
+		_pause_keys_down[note] = true
+		if _pause_keys_down.size() == 2 and not session.done:
+			session.playing = false
+			_paused_by_keys = true
+			_update_hud(true)
+		return
+	if ui_state == "lesson" and _paused_by_keys:
+		keyboard.set_key(note, true, vel)
+		return
 	if ui_state == "menu":
 		_stop_preview()
-		# Choose a song with the lowest keys.
-		if note == 21:
-			_step_song(-1)
-			keyboard.flash(note, COLOR_OK)
-			return
-		if note == 23:
-			_step_song(1)
-			keyboard.flash(note, COLOR_OK)
-			return
 		keyboard.set_key(note, true, vel)
 		return
 	if ui_state != "lesson":
@@ -586,7 +606,19 @@ func _on_note_on(note: int, vel: int, _ch: int) -> void:
 			keyboard.set_key(note, true, vel)
 
 
+func _on_key_nav(what: String) -> void:
+	match what:
+		"song_back", "song_next":
+			if ui_state == "menu":
+				_step_song(1 if what == "song_next" else -1)
+		"back": ui.focus_step(-1)
+		"next": ui.focus_step(1)
+		"press": ui.focus_press()
+
+
 func _on_note_off(note: int, _ch: int) -> void:
+	key_nav.note_off(note)
+	_pause_keys_down.erase(note)
 	keyboard.set_key(note, false)
 	session.note_off(note)
 
@@ -639,11 +671,22 @@ func _unhandled_input(event: InputEvent) -> void:
 				screen.pointer_button(hit["px"], mb.pressed, mb.button_index)
 			return
 	var k := event as InputEventKey
-	if k == null or not k.pressed or k.echo:
+	if k == null or not k.pressed or (k.echo and not k.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]):
 		return
 	if fine_tune and k.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
 		return   # the arrow keys are used for adjusting then
+	if ui_state != "lesson":
+		match k.keycode:
+			KEY_LEFT: ui.focus_towards(Vector2.LEFT)
+			KEY_RIGHT: ui.focus_towards(Vector2.RIGHT)
+			KEY_UP: ui.focus_towards(Vector2.UP)
+			KEY_DOWN: ui.focus_towards(Vector2.DOWN)
+			KEY_ENTER, KEY_KP_ENTER: ui.focus_press()
+		if k.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_ENTER, KEY_KP_ENTER]:
+			return
 	match k.keycode:
+		KEY_PAGEUP: _on_ui("step", -1)
+		KEY_PAGEDOWN: _on_ui("step", 1)
 		KEY_SPACE: _toggle_play()
 		KEY_LEFT: _on_ui("step", -1)
 		KEY_RIGHT: _on_ui("step", 1)
@@ -1028,6 +1071,7 @@ func _process(delta: float) -> void:
 	if xr_active and Time.get_ticks_msec() - _start_msec > 1500:
 		_update_place()
 	_update_preview(delta)
+	key_nav.visible = not calibrating and not fine_tune and (ui_state in ["menu", "results", "diag"] or _paused_by_keys)
 	_track_hands()
 	_update_pointer(delta)
 	if fine_tune:

@@ -2,7 +2,7 @@ class_name LookIcon
 extends Control
 ## Small drawings for the "Look" tab: a picture says more than "Falling".
 
-var kind := ""      # "view", "style" or "palette"
+var kind := ""      # "view", "style", "palette" or "mod"
 var index := 0
 
 const INK := Color(0.92, 0.94, 0.98)
@@ -24,6 +24,49 @@ func _draw() -> void:
 		"view": _draw_view()
 		"style": _draw_note(Rect2(size.x * 0.2, size.y * 0.24, size.x * 0.6, size.y * 0.52), NoteHighway.PALETTES[NoteHighway.palette][1], index)
 		"palette": _draw_palette()
+		"mod": _draw_modifier()
+
+
+func _keys(y: float, h: float, lit := -1) -> void:
+	var w := (size.x - 24.0) / 7.0
+	for i in 7:
+		draw_rect(Rect2(12 + i * w, y, w - 2, h), AppUI.AMBER if i == lit else Color(INK, 0.8))
+
+
+## A circular arrow around `c`.
+func _arrow(c: Vector2, r: float, from: float, to: float, col: Color) -> void:
+	draw_arc(c, r, from, to, 40, col, 6.0, true)
+	var tip := c + Vector2.from_angle(to) * r
+	var along := Vector2.from_angle(to + PI / 2.0)
+	var out := Vector2.from_angle(to)
+	draw_colored_polygon([tip + along * 15.0, tip + out * 12.0, tip - out * 12.0], col)
+
+
+func _draw_modifier() -> void:
+	var c := size / 2.0
+	var pair: Array = NoteHighway.PALETTES[NoteHighway.palette]
+	match index:
+		0:   # one hand plays (key pressed), a loudspeaker sounds the other
+			_keys(size.y - 28, 20, 5)
+			var s := Vector2(size.x * 0.36, size.y * 0.36)
+			draw_colored_polygon([s + Vector2(-22, -8), s + Vector2(-10, -8), s + Vector2(4, -20), s + Vector2(4, 20), s + Vector2(-10, 8), s + Vector2(-22, 8)], pair[0])
+			for r: float in [14.0, 25.0, 36.0]:
+				draw_arc(s + Vector2(4, 0), r, -0.75, 0.75, 20, pair[0], 4.0, true)
+		1:   # a falling note that fades away
+			for i in 5:
+				draw_rect(Rect2(c.x - 13, 8 + i * 13, 26, 11), Color(pair[1], 1.0 - i * 0.22))
+			_keys(size.y - 20, 13)
+		2:   # a lit key, crossed out
+			_keys(size.y * 0.3, size.y * 0.5, 3)
+			draw_line(Vector2(size.x * 0.2, size.y * 0.88), Vector2(size.x * 0.8, size.y * 0.14), PLATE, 14.0, true)
+			draw_line(Vector2(size.x * 0.2, size.y * 0.88), Vector2(size.x * 0.8, size.y * 0.14), AppUI.BAD, 6.0, true)
+		3:   # wrong: back to the start
+			_arrow(c, 33.0, PI * 1.35, -PI * 0.35, AppUI.BAD)
+			for d: float in [-1.0, 1.0]:
+				draw_line(c + Vector2(-11, -11 * d), c + Vector2(11, 11 * d), AppUI.BAD, 7.0, true)
+		4:   # round and round
+			_arrow(c, 31.0, PI * 1.1, PI * 1.85, INK)
+			_arrow(c, 31.0, PI * 0.1, PI * 0.85, INK)
 
 
 func _draw_view() -> void:

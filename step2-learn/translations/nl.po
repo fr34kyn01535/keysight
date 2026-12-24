@@ -540,3 +540,30 @@ msgstr "Vonken"
 
 msgid "Random"
 msgstr "Willekeurig"
+
+msgid "When you practise one hand, the app plays the notes of the other."
+msgstr "Als je één hand oefent, speelt de app de noten van de andere."
+
+msgid "Notes disappear before they reach the keys."
+msgstr "De noten verdwijnen voordat ze de toetsen bereiken."
+
+msgid "The keys give no help, only the notes do."
+msgstr "De toetsen helpen niet meer, alleen de noten."
+
+msgid "One wrong or missed note and the song starts again."
+msgstr "Eén foute of gemiste noot en het liedje begint opnieuw."
+
+msgid "At the end the song starts over."
+msgstr "Aan het eind begint het liedje opnieuw."
+
+msgid "No modifiers"
+msgstr "Geen modificaties"
+
+msgid "Point at a picture to see what it does."
+msgstr "Wijs een plaatje aan om te zien wat het doet."
+
+msgid "SONG"
+msgstr "LIEDJE"
+
+msgid "MENU"
+msgstr "MENU"

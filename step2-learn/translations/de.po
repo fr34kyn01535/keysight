@@ -540,3 +540,30 @@ msgstr "Funken"
 
 msgid "Random"
 msgstr "Zufall"
+
+msgid "When you practise one hand, the app plays the notes of the other."
+msgstr "Wenn du eine Hand übst, spielt die App die Noten der anderen."
+
+msgid "Notes disappear before they reach the keys."
+msgstr "Die Noten verschwinden, bevor sie die Tasten erreichen."
+
+msgid "The keys give no help, only the notes do."
+msgstr "Die Tasten leuchten nicht mehr mit, nur die Noten helfen."
+
+msgid "One wrong or missed note and the song starts again."
+msgstr "Eine falsche oder verpasste Note, und das Lied beginnt von vorn."
+
+msgid "At the end the song starts over."
+msgstr "Am Ende beginnt das Lied von vorn."
+
+msgid "No modifiers"
+msgstr "Keine Modifikatoren"
+
+msgid "Point at a picture to see what it does."
+msgstr "Zeig auf ein Bild, dann steht hier, was es macht."
+
+msgid "SONG"
+msgstr "LIED"
+
+msgid "MENU"
+msgstr "MENÜ"
