@@ -44,6 +44,13 @@ SMuFL glyph names and code points: https://www.smufl.org/
 KeySight is built with Godot Engine (MIT licence, https://godotengine.org/license). Exported
 binaries contain Godot and its third-party components, as listed in Godot's own licence notices.
 
+## Salamander Grand Piano V3 (piano sound)
+
+Recorded by Alexander Holm. Licensed under Creative Commons Attribution 3.0 Unported
+(https://creativecommons.org/licenses/by/3.0/). Source:
+https://github.com/sfzinstruments/SalamanderGrandPiano. Changes: 4 of 16 velocity layers, shortened and
+converted to Ogg Vorbis with `step2-learn/tools/make_piano.py`. See `step2-learn/piano/LICENSE.txt`.
+
 ## Music
 
 All bundled songs (`step2-learn/songs/`) are public-domain compositions in arrangements written

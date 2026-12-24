@@ -41,6 +41,8 @@ var highway: NoteHighway
 var screen: VrScreen
 var ui: AppUI
 var midi: MidiMonitor
+var piano: PianoSound
+var _sound_chosen := false   # the user pressed the Sound button; otherwise it depends on the keyboard
 var session := PracticeSession.new()
 var calibrator := AutoCalibrator.new()
 var world_env: WorldEnvironment
@@ -86,11 +88,17 @@ func _ready() -> void:
 	_build_scene()
 	midi = MidiMonitor.new()
 	midi.name = "MidiMonitor"
+	piano = PianoSound.new()
+	add_child(piano)
+	_log("[sound] %d piano samples" % piano.load_samples([OS.get_executable_path().get_base_dir().path_join("piano"), "res://piano"]))
+	midi.note_on.connect(piano.note_on)   # first, so the sound isn't delayed by the drawing
+	midi.note_off.connect(piano.note_off)
+	midi.control_change.connect(piano.control_change)
 	midi.note_on.connect(_on_note_on)
 	midi.note_off.connect(_on_note_off)
 	midi.control_change.connect(_on_cc)
 	midi.raw_event.connect(_on_raw_midi)
-	midi.devices_changed.connect(func(_d: PackedStringArray) -> void: _refresh_diagnostics())
+	midi.devices_changed.connect(_on_devices_changed)
 	add_child(midi)
 	session.finished.connect(_on_finished)
 	_scan_songs()
@@ -381,6 +389,13 @@ func _maybe_report_partial() -> void:
 
 # ---------------------------------------------------------------- input
 
+func _on_devices_changed(devices: PackedStringArray) -> void:
+	if not _sound_chosen:
+		piano.enabled = PianoSound.needs_sound(devices)
+	_refresh_diagnostics()
+	_refresh_options()
+
+
 func _on_note_on(note: int, vel: int, _ch: int) -> void:
 	if calibrating:
 		keyboard.set_key(note, true, vel)
@@ -513,6 +528,9 @@ func _on_ui(id: String, arg: Variant) -> void:
 			key_alpha_i = (key_alpha_i + 1) % KEY_ALPHAS.size()
 			keyboard.base_alpha = KEY_ALPHAS[key_alpha_i]
 		"pass": _set_passthrough(not passthrough_on)
+		"sound":
+			piano.enabled = not piano.enabled
+			_sound_chosen = true
 		"hz": _next_refresh_rate()
 		"diag":
 			_refresh_diagnostics()
@@ -539,6 +557,7 @@ func _on_ui(id: String, arg: Variant) -> void:
 func _refresh_options() -> void:
 	ui.set_options({"wait": session.wait_mode, "hand": session.practice_hand, "speed": session.speed,
 		"keys": KEY_ALPHA_NAMES[key_alpha_i], "passthrough": passthrough_on, "view": view_mode,
+		"sound": piano.enabled and piano.available(), "sound_disabled": not piano.available(),
 		"hz_text": _hz_text(),
 		"hz_disabled": not xr_active,
 		"hz_note": tr("Choose 72, 90 or 120 Hz. If the headset doesn't offer it right away, it applies after restarting KeySight.")})
@@ -991,6 +1010,8 @@ func _save_settings() -> void:
 	cfg.set_value("practice", "wait", session.wait_mode)
 	cfg.set_value("practice", "hand", session.practice_hand)
 	cfg.set_value("practice", "keys", key_alpha_i)
+	if _sound_chosen:
+		cfg.set_value("practice", "sound", piano.enabled)
 	cfg.set_value("view", "language", _language)
 	cfg.set_value("view", "hz", _wanted_rate)
 	cfg.set_value("view", "mode", view_mode)
@@ -1011,6 +1032,9 @@ func _load_settings() -> void:
 	session.set_wait_mode(cfg.get_value("practice", "wait", true))
 	session.practice_hand = cfg.get_value("practice", "hand", -1)
 	key_alpha_i = clampi(cfg.get_value("practice", "keys", 0), 0, KEY_ALPHAS.size() - 1)
+	_sound_chosen = cfg.has_section_key("practice", "sound")
+	if _sound_chosen:
+		piano.enabled = cfg.get_value("practice", "sound")
 	_wanted_rate = cfg.get_value("view", "hz", 0.0)
 	view_mode = clampi(cfg.get_value("view", "mode", 2), 0, 2)
 	screen_dy = cfg.get_value("view", "screen_dy", 0.0)

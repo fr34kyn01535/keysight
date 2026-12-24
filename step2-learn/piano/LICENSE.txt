@@ -1,0 +1,9 @@
+Salamander Grand Piano V3
+Recorded by Alexander Holm (a Yamaha C5 grand piano)
+Licence: Creative Commons Attribution 3.0 Unported, https://creativecommons.org/licenses/by/3.0/
+Source: https://github.com/sfzinstruments/SalamanderGrandPiano
+Original: https://archive.org/details/SalamanderGrandPianoV3
+
+Changes for KeySight: 4 of the 16 velocity layers, silence before the attack removed,
+shortened to at most 12 seconds with a fade-out, converted to Ogg Vorbis
+(see ../tools/make_piano.py).
