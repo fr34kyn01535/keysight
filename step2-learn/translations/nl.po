@@ -607,9 +607,6 @@ msgstr "Bladmuziek, rustig, geen modificaties"
 msgid "Your own mix (see Look and Options)"
 msgstr "Eigen mix (zie Uiterlijk en Opties)"
 
-msgid "GAME"
-msgstr "SPEL"
-
 msgid "Allow modifiers"
 msgstr "Modificaties toestaan"
 
@@ -645,3 +642,9 @@ msgstr "BONUS"
 
 msgid "Finger numbers"
 msgstr "Vingercijfers"
+
+msgid "only lit"
+msgstr "alleen verlicht"
+
+msgid "off"
+msgstr "uit"

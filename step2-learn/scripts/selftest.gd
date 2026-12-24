@@ -19,8 +19,11 @@ func _ready() -> void:
 	_test_legacy_files()
 	_test_piano_sound()
 	_test_place()
+	_test_key_visibility()
 	_test_input()
+	_test_key_shape()
 	_test_modifiers()
+	await _test_page_sizes()
 	_test_variants()
 	_test_points()
 	_test_fingering()
@@ -436,6 +439,32 @@ func _test_input() -> void:
 		and is_equal_approx(PracticeSession.next_speed(0.9, true), 1.0) and is_equal_approx(PracticeSession.next_speed(1.1, false), 1.0), "the speed always stops at 100 %")
 
 
+func _test_key_shape() -> void:
+	print("-- shape of the keys")
+	var free := true
+	for v: Vector3 in PianoKeyboard.white_mesh(62).get_faces():
+		if v.z < PianoKeyboard.WHITE_LENGTH / 2.0 - (PianoKeyboard.WHITE_LENGTH - PianoKeyboard.BLACK_LENGTH):
+			for black: int in [61, 63]:
+				free = free and absf(v.x + PianoKeyboard.key_center_x(62) - PianoKeyboard.key_center_x(black)) > PianoKeyboard.BLACK_WIDTH / 2.0
+	_check(free, "white keys leave room for the black ones")
+
+
+func _test_key_visibility() -> void:
+	print("-- visibility of the keys")
+	var kb := PianoKeyboard.new()
+	add_child(kb)
+	var shown := func(alpha: float) -> Array:
+		kb.base_alpha = alpha
+		kb.set_hint(60, Color.RED, 1.0)
+		kb.set_key(62, true)
+		kb._process(0.0)
+		return [kb._keys[60].visible, kb._keys[62].visible, kb._keys[64].visible]
+	_check(shown.call(0.1) == [true, true, true], "thin: every key is there")
+	_check(shown.call(0.0) == [true, true, false], "only lit: just the keys that light up")
+	_check(shown.call(PianoKeyboard.HIDDEN) == [false, false, false], "off: nothing at all")
+	kb.queue_free()
+
+
 func _test_place() -> void:
 	print("-- place of the keyboard")
 	var main := load("res://scripts/main.gd")
@@ -443,6 +472,30 @@ func _test_place() -> void:
 	_check(main.within_reach(Vector3(0, 1.75, 0.5), Vector3(0, 0.75, 0), 1.6), "standing at the piano: calibration is used")
 	_check(not main.within_reach(Vector3(0, 1.2, 0.5), Vector3(0.12, 2.99, -0.23), 1.6), "keyboard far above the head: not used")
 	_check(not main.within_reach(Vector3(4, 1.2, 0), Vector3(0, 0.75, 0), 1.6), "keyboard in another room: not used")
+
+
+## No page may need more room than the panel has, in any language.
+func _test_page_sizes() -> void:
+	print("-- everything fits on the panel")
+	var before := TranslationServer.get_locale()
+	for lang: String in ["en"] + Languages.codes().filter(func(c: String) -> bool: return c != "en"):
+		TranslationServer.set_locale(lang)
+		var ui := AppUI.new()
+		add_child(ui)
+		var too_big := []
+		for page: String in ui._states:
+			ui.show_state(page)
+			for tab: String in (ui._tabs.keys() if page == "menu" else [""]):
+				if tab != "":
+					ui._show_tab(tab)
+				for i in 3:
+					await get_tree().process_frame
+				var need: Vector2 = ui._states[page].get_combined_minimum_size()
+				if need.x > AppUI.W or need.y > AppUI.H:
+					too_big.append("%s %s needs %s" % [page, tab, need])
+		_check(too_big.is_empty(), "%s: %s" % [lang, too_big])
+		ui.free()
+	TranslationServer.set_locale(before)
 
 
 func _test_modifiers() -> void:

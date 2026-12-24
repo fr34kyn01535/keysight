@@ -22,8 +22,8 @@ const CALIB_FILE := "user://calibration.cfg"
 const SETTINGS_FILE := "user://settings.cfg"
 const SCORES_FILE := "user://scores.cfg"
 const DIAG_FILE := "user://keysight_diagnostics.txt"
-const KEY_ALPHAS := [0.10, 0.35, 1.0]
-const KEY_ALPHA_NAMES := ["thin", "faint", "solid"]
+const KEY_ALPHAS := [0.10, 0.35, 1.0, 0.0, PianoKeyboard.HIDDEN]
+const KEY_ALPHA_NAMES := ["thin", "faint", "solid", "only lit", "off"]
 const COLOR_OK := Color(0.24, 0.86, 0.59, 0.95)
 const COLOR_BAD := Color(1.0, 0.25, 0.25, 0.95)
 const SCREEN_W := 0.90
@@ -905,20 +905,16 @@ var screen_dy := 0.0       # set by the user: panel higher/lower (m)
 var screen_tilt := 0.0     # set by the user: extra tilt (degrees)
 
 
-## Places the panel: with the score it is lower (music stand height), closer
-## and tilted more, and the falling notes are shorter so they don't touch.
+## Places the panel, the same in every view so that it doesn't jump: low like a
+## music stand, right above the falling notes, leaning back (top away from you).
 func _layout_screen() -> void:
-	var with_score := view_mode != 0
-	highway.max_height = NoteHighway.SHORT_HEIGHT if view_mode == 2 else NoteHighway.MAX_HEIGHT
-	var bottom := (highway.max_height if view_mode == 2 else 0.0) + 0.03
-	if not with_score:
-		bottom = NoteHighway.MAX_HEIGHT + 0.03
-	# With score: lean back like a music stand (top away from you).
-	var tilt := (-8.0 if with_score else 12.0) + screen_tilt
+	highway.max_height = NoteHighway.SHORT_HEIGHT
+	var bottom := NoteHighway.SHORT_HEIGHT + 0.03
+	var tilt := -8.0 + screen_tilt
 	# Centre of the panel, taking the tilt into account.
 	var half := SCREEN_H / 2.0
 	var y := bottom + half * cos(deg_to_rad(tilt)) + screen_dy
-	var z := (-0.20 if with_score else -0.24) + half * sin(deg_to_rad(tilt))
+	var z := -0.20 + half * sin(deg_to_rad(tilt))
 	screen.position = Vector3(0, y, z)
 	screen.rotation_degrees = Vector3(tilt, 0, 0)
 var score_model: ScoreModel
@@ -1498,11 +1494,11 @@ func _test_state(st: String) -> void:
 						session.note_on(n["pitch"], 70)
 				if session.done:
 					break
-		"calib":
-			_start_calibration()
 			ui.set_calib("Calibrate", CALIB_STEPS, tr("3 points, fit 2.1 mm, width 121.7 cm. A few more keys spread out will be more accurate."), 3, true)
 		"diag":
 			_on_ui("diag", null)
+		"options":
+			ui._show_tab("options")
 
 
 # ---------------------------------------------------------------- demo

@@ -34,7 +34,8 @@ const COLOR_HIT_LOW := Color(0.2, 0.6, 1.0, 0.9)
 const COLOR_HIT_HIGH := Color(1.0, 0.35, 0.15, 0.95)
 
 ## Visibility of the keys themselves (hints and key presses stay visible).
-## 1 = solid, 0.35 = faint, 0 = off.
+## 1 = solid, 0.35 = faint, 0 = only keys that light up, HIDDEN = nothing at all.
+const HIDDEN := -1.0
 var base_alpha := 1.0:
 	set(v):
 		base_alpha = v
@@ -50,8 +51,62 @@ var _dirty := {}
 var total_width := 0.0
 
 
+var _covers := {}          # black note -> invisible body that hides what is behind it
+
+
 func _ready() -> void:
 	_build()
+
+
+## A white key has the shape of a real one: narrow between the black keys.
+static func white_mesh(note: int) -> ArrayMesh:
+	var x := key_center_x(note)
+	var left := -(WHITE_WIDTH - KEY_GAP) / 2.0
+	var right := -left
+	var back_left := left
+	var back_right := right
+	if note > LOWEST_NOTE and is_black(note - 1):
+		back_left = maxf(left, key_center_x(note - 1) + BLACK_WIDTH / 2.0 + 0.0015 - x)
+	if note < HIGHEST_NOTE and is_black(note + 1):
+		back_right = minf(right, key_center_x(note + 1) - BLACK_WIDTH / 2.0 - 0.0015 - x)
+	var front_length := WHITE_LENGTH - BLACK_LENGTH - 0.0015
+	var z0 := WHITE_LENGTH / 2.0
+	var z1 := z0 - front_length
+	var z2 := -z0
+	var h := WHITE_HEIGHT / 2.0
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:   # clockwise, seen from outside
+		for v: Vector3 in [a, b, c, a, c, d]:
+			st.add_vertex(v)
+	quad.call(Vector3(left, h, z1), Vector3(right, h, z1), Vector3(right, h, z0), Vector3(left, h, z0))
+	quad.call(Vector3(back_left, h, z2), Vector3(back_right, h, z2), Vector3(back_right, h, z1), Vector3(back_left, h, z1))
+	# The walls all around; none inside, it would shine through.
+	var edge := [Vector2(left, z0), Vector2(right, z0), Vector2(right, z1), Vector2(back_right, z1), Vector2(back_right, z2),
+		Vector2(back_left, z2), Vector2(back_left, z1), Vector2(left, z1)]
+	for k in edge.size():
+		var a: Vector2 = edge[k]
+		var b: Vector2 = edge[(k + 1) % edge.size()]
+		if not a.is_equal_approx(b):
+			quad.call(Vector3(a.x, h, a.y), Vector3(b.x, h, b.y), Vector3(b.x, -h, b.y), Vector3(a.x, -h, a.y))
+	return st.commit()
+
+
+## Writes only depth: colours behind a real black key stay behind it, seen from any side.
+func _build_cover(note: int, at: Vector3) -> void:
+	var shader := Shader.new()
+	shader.code = "shader_type spatial;\nrender_mode unshaded, shadows_disabled, depth_draw_always;\nvoid fragment() { ALBEDO = vec3(0.0); ALPHA = 0.0; }"
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.render_priority = -10
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(BLACK_WIDTH - KEY_GAP, BLACK_HEIGHT, BLACK_LENGTH) - Vector3.ONE * 0.001
+	mesh.material = mat
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.position = at
+	add_child(mi)
+	_covers[note] = mi
 
 
 static func is_black(note: int) -> bool:
@@ -117,7 +172,7 @@ func _build() -> void:
 	var half := total_width / 2.0
 	for note in range(LOWEST_NOTE, HIGHEST_NOTE + 1):
 		var black := is_black(note)
-		var mesh := BoxMesh.new()
+		var mesh: Mesh
 		var mat := StandardMaterial3D.new()
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -130,16 +185,20 @@ func _build() -> void:
 		var y: float
 		var z: float
 		if black:
-			mesh.size = Vector3(BLACK_WIDTH - KEY_GAP, BLACK_HEIGHT, BLACK_LENGTH)
+			var box := BoxMesh.new()
+			box.size = Vector3(BLACK_WIDTH - KEY_GAP, BLACK_HEIGHT, BLACK_LENGTH)
+			mesh = box
 			y = WHITE_HEIGHT + BLACK_HEIGHT / 2.0
 			z = -(WHITE_LENGTH - BLACK_LENGTH / 2.0)
 		else:
-			mesh.size = Vector3(WHITE_WIDTH - KEY_GAP, WHITE_HEIGHT, WHITE_LENGTH)
+			mesh = white_mesh(note)
 			y = WHITE_HEIGHT / 2.0
 			z = -WHITE_LENGTH / 2.0
-		mesh.material = mat
 		mi.mesh = mesh
+		mi.material_override = mat
 		mi.position = Vector3(x, y, z)
+		if black:
+			_build_cover(note, mi.position)
 		add_child(mi)
 		_keys[note] = mi
 		_materials[note] = mat
@@ -214,7 +273,7 @@ func _process(delta: float) -> void:
 func _apply(note: int) -> void:
 	var black := is_black(note)
 	var base: Color = COLOR_BLACK if black else COLOR_WHITE
-	base.a *= base_alpha
+	base.a *= maxf(base_alpha, 0.0)
 	var c := base
 	var down := 0.0
 	if _hint.has(note):
@@ -231,8 +290,10 @@ func _apply(note: int) -> void:
 		var k: float = _flash[note][1] / _flash[note][2]
 		c = c.lerp(Color(f.r, f.g, f.b, 0.95), clampf(k, 0.0, 1.0))
 	_materials[note].albedo_color = c
-	_keys[note].visible = c.a > 0.01
+	_keys[note].visible = c.a > 0.01 and base_alpha > HIDDEN
 	_keys[note].position.y = _base_y[note] - down
+	if _covers.has(note):
+		_covers[note].position.y = _base_y[note] - down
 
 
 ## Places the keyboard so that the front left corner of A0 is at `left` and the

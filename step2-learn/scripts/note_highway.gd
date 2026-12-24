@@ -121,6 +121,7 @@ func _build_guides() -> void:
 		mm.set_instance_transform(i, t)
 	_guides = MultiMeshInstance3D.new()
 	_guides.multimesh = mm
+	_guides.scale = Vector3(1, max_height / MAX_HEIGHT, 1)
 	add_child(_guides)
 
 

@@ -599,7 +599,6 @@ func _build_options(box: VBoxContainer) -> void:
 	_preview_btn = _toggle("Song preview", "preview")
 	_fingers_btn = _toggle("Finger numbers", "fingers")
 	box.add_child(_buttons([_preview_btn, _fingers_btn]))
-	box.add_child(_label("GAME", "Caption"))
 	_allow_btn = _toggle("Allow modifiers", "allow_mods")
 	for e in [["streak", "Notes in a row"], ["points", "Points"], ["bonus", "Bonus meter"]]:
 		_part_btns[e[0]] = _toggle(e[1], "part", e[0])
@@ -607,9 +606,11 @@ func _build_options(box: VBoxContainer) -> void:
 	box.add_child(_buttons([_part_btns["points"], _part_btns["bonus"]]))
 	for row in box.get_children():
 		if row is HBoxContainer:
-			_stretch(row, 52, 24)
+			_stretch(row, 45, 23)
 			for b: Button in row.get_children():
+				b.theme_type_variation = "Small"
 				b.clip_text = true
+	box.add_theme_constant_override("separation", 7)
 	_sound_btn.size_flags_stretch_ratio = 1.6
 
 

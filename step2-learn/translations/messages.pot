@@ -608,9 +608,6 @@ msgstr ""
 msgid "Your own mix (see Look and Options)"
 msgstr ""
 
-msgid "GAME"
-msgstr ""
-
 msgid "Allow modifiers"
 msgstr ""
 
@@ -645,4 +642,10 @@ msgid "BONUS"
 msgstr ""
 
 msgid "Finger numbers"
+msgstr ""
+
+msgid "only lit"
+msgstr ""
+
+msgid "off"
 msgstr ""
