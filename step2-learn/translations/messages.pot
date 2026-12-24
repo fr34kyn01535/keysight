@@ -649,3 +649,90 @@ msgstr ""
 
 msgid "off"
 msgstr ""
+
+msgid "PAUSE"
+msgstr ""
+
+msgid "press both"
+msgstr ""
+
+msgid "SPEED"
+msgstr ""
+
+msgid "HAND"
+msgstr ""
+
+msgid "on"
+msgstr ""
+
+msgid "START"
+msgstr ""
+
+msgid "AGAIN"
+msgstr ""
+
+msgid "NEXT SONG"
+msgstr ""
+
+msgid "CONTINUE"
+msgstr ""
+
+msgid "RESTART"
+msgstr ""
+
+msgid "BACK"
+msgstr ""
+
+msgid "Other hand"
+msgstr ""
+
+msgid "Fading"
+msgstr ""
+
+msgid "No hints"
+msgstr ""
+
+msgid "Strict"
+msgstr ""
+
+msgid "Loop"
+msgstr ""
+
+msgid "STYLE"
+msgstr ""
+
+msgid "Custom"
+msgstr ""
+
+msgid "one hand only"
+msgstr ""
+
+msgid "CATEGORY"
+msgstr ""
+
+msgid "SETTINGS"
+msgstr ""
+
+msgid "LANGUAGE"
+msgstr ""
+
+msgid "KEYS"
+msgstr ""
+
+msgid "VOLUME"
+msgstr ""
+
+msgid "SOUND"
+msgstr ""
+
+msgid "PREVIEW"
+msgstr ""
+
+msgid "FINGERS"
+msgstr ""
+
+msgid "ROOM"
+msgstr ""
+
+msgid "FIND PIANO"
+msgstr ""

@@ -107,7 +107,7 @@ func _ready() -> void:
 	add_child(piano)
 	_log("[sound] %d piano samples" % piano.load_samples([OS.get_executable_path().get_base_dir().path_join("piano"), "res://piano"]))
 	midi.note_on.connect(func(note: int, vel: int, ch: int) -> void:
-		if not (key_nav.visible and KeyNav.KEYS.has(note)):   # keys that operate the menu are silent
+		if not (key_nav.visible and key_nav.keys.has(note)):   # keys that operate the menu are silent
 			piano.note_on(note, vel, ch))   # first, so the sound isn't delayed by the drawing
 	midi.note_off.connect(piano.note_off)
 	midi.control_change.connect(piano.control_change)
@@ -225,7 +225,7 @@ func _build_scene() -> void:
 	highway = NoteHighway.new(keyboard)
 	highway.name = "NoteHighway"
 	keyboard.add_child(highway)
-	key_nav = KeyNav.new(keyboard)
+	key_nav = KeyNav.new()
 	key_nav.pressed.connect(_on_key_nav)
 	keyboard.add_child(key_nav)
 	finger_numbers = FingerNumbers.new(keyboard, highway)
@@ -525,6 +525,8 @@ func _set_state(st: String) -> void:
 	_stop_app_notes()
 	_stop_preview()
 	ui_state = st
+	_nav_quiet = 0.0
+	_nav_settings = false
 	_paused_by_keys = false
 	ui.show_state(st)
 	highway.visible = st in ["lesson", "menu"] and view_mode != 1
@@ -622,6 +624,7 @@ var _paused_by_keys := false
 
 
 func _on_note_on(note: int, vel: int, _ch: int) -> void:
+	_nav_quiet = 0.0
 	if calibrating:
 		keyboard.set_key(note, true, vel)
 		_calibration_sample(note)
@@ -676,14 +679,106 @@ func _update_fingers() -> void:
 		finger_numbers.update(session.t, session.cursor())
 
 
+const MOD_IDS := ["accompany", "fading", "no_hints", "strict", "loop"]
+const MOD_SHORT := ["Other hand", "Fading", "No hints", "Strict", "Loop"]
+var _nav_settings := false      # the piano keys show the settings
+var _nav_quiet := 0.0           # s since a key was played: the last notes of a song must not press anything
+
+
+## What the piano keys do right now, see KeyNav.show_groups().
+func _nav_groups() -> Array:
+	if calibrating or fine_tune:
+		return []
+	if ui_state == "lesson" and not _paused_by_keys:
+		if not _pause_keys_free or session.done:
+			return []
+		return [["PAUSE", "press both", false, [[KeyNav.PAUSE_KEYS[0], "", "", true], [KeyNav.PAUSE_KEYS[1], "", "", true]]]]
+	if ui_state == "results" and _nav_quiet < 1.5 and not key_nav.keys.values().has("restart"):
+		return []
+	if ui_state == "menu" and _nav_settings:
+		return _nav_setting_groups()
+	# Left of the middle C: what you play. Right of it: how. The same thing is always on the same key.
+	var speed := ["SPEED", "%d%%" % roundi(session.speed * 100.0), false, [[-12, "-", "slower"], [-11, "+", "faster"]]]
+	var hand := ["HAND", {-1: "Both", 0: "Left", 1: "Right"}[session.practice_hand], false, [[-8, "", "hand"]]]
+	var level_key := ["LEVEL", ["Easy", "Medium", "Full"][level], false, [[-15, "", "next_level"]]]
+	var length_key := ["LENGTH", ["Short", "Normal", "Long"][length], false, [[-18, "", "next_length"]]]
+	var mode := ["MODE", "Wait" if session.wait_mode else "Play along", false, [[3, "", "mode"]]]
+	var game := ["STYLE", {"arcade": "Arcade", "classic": "Classic", "": "Custom"}[_game()], false, [[6, "", "game_switch"]]]
+	var mods_right := []
+	for m in MOD_IDS.size():   # each modifier has its own key, lit when it is on
+		var on := _mod(MOD_IDS[m])
+		var value := "on" if on else "off"
+		if m == 0 and session.practice_hand < 0:
+			on = false
+			value = "one hand only"
+		mods_right.append([MOD_SHORT[m], value, "on" if on else false, [[9 + m * 3, "", "mod_" + MOD_IDS[m]]]])
+	match ui_state:
+		"menu":
+			return [["CATEGORY", category if category != "" else "All", false, [[-21, "", "next_category"]]], length_key, level_key, speed, hand,
+				["SONG", "", false, [[-5, "<", "song_back"], [-4, ">", "song_next"]]], ["START", "", true, [[0, "", "restart"]]],
+				mode, game] + mods_right + [["SETTINGS", "", false, [[25, ">", "settings"]]]]
+		"results":
+			return [length_key, level_key, speed, hand, ["MENU", "", false, [[-4, "", "menu"]]], ["AGAIN", "", true, [[0, "", "restart"]]],
+				["NEXT SONG", "", false, [[4, "", "next_song"]]]] + mods_right
+		"lesson":
+			return [speed, ["MENU", "", false, [[-4, "", "menu"]]], ["CONTINUE", "", true, [[0, "", "resume"]]],
+				["RESTART", "", false, [[4, "", "restart"]]]]
+		"diag":
+			return [["BACK", "", true, [[0, "", "leave"]]]]
+	return []
+
+
+func _nav_setting_groups() -> Array:
+	var switch := func(caption: String, on: bool, at: int, what: String) -> Array:
+		return [caption, "on" if on else "off", "on" if on else false, [[at, "", what]]]
+	var out := [["LANGUAGE", "English", false, [[-20, "", "lang"]]],
+		["KEYS", KEY_ALPHA_NAMES[key_alpha_i], false, [[-16, "", "keys"]]],
+		["VOLUME", "%d%%" % roundi(piano.volume * 100.0), false, [[-12, "-", "vol_down"], [-11, "+", "vol_up"]]],
+		switch.call("SOUND", piano.enabled and piano.available(), -7, "sound"),
+		["BACK", "", true, [[0, "", "settings_back"]]],
+		switch.call("PREVIEW", preview_on, 5, "preview"),
+		switch.call("FINGERS", fingers_on, 9, "fingers")]
+	if xr_active:
+		out.append(switch.call("ROOM", passthrough_on, 13, "pass"))
+		out.append(["FIND PIANO", "", false, [[21, "", "calib"]]])
+	return out
+
+
+func _next_category() -> void:
+	var names := [""]
+	for m: Dictionary in song_meta:
+		if not m["category"] in names:
+			names.append(m["category"])
+	names.sort()
+	_on_ui("category", names[(names.find(category) + 1) % names.size()])
+
+
 func _on_key_nav(what: String) -> void:
 	match what:
-		"song_back", "song_next":
-			if ui_state == "menu":
-				_step_song(1 if what == "song_next" else -1)
-		"back": ui.focus_step(-1)
-		"next": ui.focus_step(1)
-		"press": ui.focus_press()
+		"settings", "settings_back":
+			_nav_settings = what == "settings"
+			ui._show_tab("options" if _nav_settings else "mods")
+		"next_category": _next_category()
+		"next_level": _on_ui("level", (level + 1) % 3)
+		"next_length": _on_ui("length", (length + 1) % 3)
+		"vol_up": _on_ui("volume", 0.1)
+		"vol_down": _on_ui("volume", -0.1)
+		"song_back", "song_next": _step_song(1 if what == "song_next" else -1)
+		"hand": _on_ui("hand", [-1, 1, 0][([-1, 1, 0].find(session.practice_hand) + 1) % 3])
+		"mode": _on_ui("mode", not session.wait_mode)
+		"game_switch": _on_ui("game", "classic" if _game() == "arcade" else "arcade")
+		"resume": _toggle_play()
+		"next_song": _on_ui("next", null)
+		"leave": _on_ui("back", null)
+		_:
+			if not what.begins_with("mod_"):
+				_on_ui(what, null)
+				return
+			if not allow_mods:   # classic: whoever asks for a modifier gets it, and only that one
+				allow_mods = true
+				for m: String in MOD_IDS:
+					mods[m] = false
+			_on_ui("mod", what.trim_prefix("mod_"))
 
 
 func _on_note_off(note: int, _ch: int) -> void:
@@ -1163,7 +1258,8 @@ func _process(delta: float) -> void:
 	if xr_active and Time.get_ticks_msec() - _start_msec > 1500:
 		_update_place()
 	_update_preview(delta)
-	key_nav.visible = not calibrating and not fine_tune and (ui_state in ["menu", "results", "diag"] or _paused_by_keys)
+	_nav_quiet += delta
+	key_nav.show_groups(_nav_groups())
 	_update_fingers()
 	_track_hands()
 	_update_pointer(delta)
@@ -1499,6 +1595,12 @@ func _test_state(st: String) -> void:
 			_on_ui("diag", null)
 		"options":
 			ui._show_tab("options")
+		"settings":
+			_on_key_nav("settings")
+		"paused":
+			_start_lesson()
+			session.playing = false
+			_paused_by_keys = true
 
 
 # ---------------------------------------------------------------- demo

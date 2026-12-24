@@ -648,3 +648,90 @@ msgstr "nur Treffer"
 
 msgid "off"
 msgstr "aus"
+
+msgid "PAUSE"
+msgstr "PAUSE"
+
+msgid "press both"
+msgstr "beide drücken"
+
+msgid "SPEED"
+msgstr "TEMPO"
+
+msgid "HAND"
+msgstr "HAND"
+
+msgid "on"
+msgstr "an"
+
+msgid "START"
+msgstr "START"
+
+msgid "AGAIN"
+msgstr "NOCHMAL"
+
+msgid "NEXT SONG"
+msgstr "NÄCHSTES LIED"
+
+msgid "CONTINUE"
+msgstr "WEITER"
+
+msgid "RESTART"
+msgstr "NEUSTART"
+
+msgid "BACK"
+msgstr "ZURÜCK"
+
+msgid "Other hand"
+msgstr "Andere Hand"
+
+msgid "Fading"
+msgstr "Verblassen"
+
+msgid "No hints"
+msgstr "Ohne Hinweise"
+
+msgid "Strict"
+msgstr "Streng"
+
+msgid "Loop"
+msgstr "Schleife"
+
+msgid "STYLE"
+msgstr "SPIELART"
+
+msgid "Custom"
+msgstr "Eigene"
+
+msgid "one hand only"
+msgstr "nur 1 Hand"
+
+msgid "CATEGORY"
+msgstr "SAMMLUNG"
+
+msgid "SETTINGS"
+msgstr "EINSTELLUNGEN"
+
+msgid "LANGUAGE"
+msgstr "SPRACHE"
+
+msgid "KEYS"
+msgstr "TASTEN"
+
+msgid "VOLUME"
+msgstr "LAUTSTÄRKE"
+
+msgid "SOUND"
+msgstr "TON"
+
+msgid "PREVIEW"
+msgstr "VORSCHAU"
+
+msgid "FINGERS"
+msgstr "FINGERZAHLEN"
+
+msgid "ROOM"
+msgstr "RAUM SEHEN"
+
+msgid "FIND PIANO"
+msgstr "KLAVIER SUCHEN"

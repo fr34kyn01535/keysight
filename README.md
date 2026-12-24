@@ -44,7 +44,7 @@ your real keys.
 - **Three languages**: English, German and Dutch. KeySight follows the system language (English if
   it has no translation) and you can switch in the menu.
 - **Hands-free controls**: the middle (sostenuto) pedal starts and pauses. In the menu, the
-  five lowest white keys operate the menu.
+  white keys around the middle C operate the menu.
 
 | Lesson (falling notes + score) | Score view |
 |---|---|
@@ -118,7 +118,7 @@ with files named `<MIDI note>_<velocity>.oga` replaces the built-in samples.
 | Menu, *Modifiers* | A picture for each; point at it to read what it does. *Practice speed* (30-150 % of the song's own tempo), *App plays the other hand* (when you practise one hand), *Fading notes* (they disappear before they reach the keys), *Don't light up the keys*, *Restart on a mistake*, *Repeat the song* |
 | Menu, *Look* | *View* (falling notes / score / both), colours per hand or per note name, note style (neon, solid, outline, glass), *Glow*, *Beams*, *Sparks* for every note you hit, *Random*. The chosen song falls for a moment to show the result. |
 | Menu, *Options* | *Sound* (built-in piano) and its volume, *Passthrough*, *Keys* (how visible the virtual keys are: thin, faint, solid, only the ones that light up, or off), *Follow the piano* (see below), *Calibrate*, *Adjust*, *Hz* (72 / 90 / 120), language, *Diagnostics*, *Finger numbers* (every falling note shows which finger plays it, 1 is the thumb; the app works out a comfortable fingering, your teacher or edition may choose another). Under *Game*: *Allow modifiers*, *Notes in a row*, *Points*, *Bonus meter* (x2, x4 and x8 after 4, 12 and 28 notes without a mistake; a mistake halves it) |
-| Piano only | Whole menu, with signs on the five lowest white keys: A and B previous / next song, C and D one button back / on (hold to repeat), E presses it. During a song the lowest A and B together pause it, then the same keys work again (not in songs that use these two keys). The middle pedal starts, pauses or restarts. |
+| Piano only | White keys get a coloured plate and a caption with the current setting. The middle C always is the main thing: *Start*, *Continue*, *Again*. Left of it is what you play (song, hand, speed, level, length, category), right of it how (mode, arcade / classic, one key for each modifier, green = on). *Settings*, far right, shows sound, volume, language and the like on the keys. After a song and while paused there are menu, restart and next song next to the middle C. The two lowest white keys together pause a song (not in songs that use them). The middle pedal starts, pauses or restarts. |
 | Desktop (testing) | Mouse on the panel, or click a key to play it. Menu: arrow keys and Enter, Page up / down for the song. Lesson: Space, arrow keys (song/tempo), W, H, R, B (-5 s), K, P, Esc |
 
 **Calibration:** press *Calibrate*, hold a controller and use the yellow dot to press real keys one

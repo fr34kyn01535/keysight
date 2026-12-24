@@ -648,3 +648,90 @@ msgstr "alleen verlicht"
 
 msgid "off"
 msgstr "uit"
+
+msgid "PAUSE"
+msgstr "PAUZE"
+
+msgid "press both"
+msgstr "beide indrukken"
+
+msgid "SPEED"
+msgstr "TEMPO"
+
+msgid "HAND"
+msgstr "HAND"
+
+msgid "on"
+msgstr "aan"
+
+msgid "START"
+msgstr "START"
+
+msgid "AGAIN"
+msgstr "OPNIEUW"
+
+msgid "NEXT SONG"
+msgstr "VOLGEND LIEDJE"
+
+msgid "CONTINUE"
+msgstr "VERDER"
+
+msgid "RESTART"
+msgstr "HERSTART"
+
+msgid "BACK"
+msgstr "TERUG"
+
+msgid "Other hand"
+msgstr "Andere hand"
+
+msgid "Fading"
+msgstr "Vervagen"
+
+msgid "No hints"
+msgstr "Zonder hints"
+
+msgid "Strict"
+msgstr "Streng"
+
+msgid "Loop"
+msgstr "Herhalen"
+
+msgid "STYLE"
+msgstr "STIJL"
+
+msgid "Custom"
+msgstr "Eigen"
+
+msgid "one hand only"
+msgstr "alleen 1 hand"
+
+msgid "CATEGORY"
+msgstr "CATEGORIE"
+
+msgid "SETTINGS"
+msgstr "INSTELLINGEN"
+
+msgid "LANGUAGE"
+msgstr "TAAL"
+
+msgid "KEYS"
+msgstr "TOETSEN"
+
+msgid "VOLUME"
+msgstr "VOLUME"
+
+msgid "SOUND"
+msgstr "GELUID"
+
+msgid "PREVIEW"
+msgstr "VOORBEELD"
+
+msgid "FINGERS"
+msgstr "VINGERS"
+
+msgid "ROOM"
+msgstr "KAMER ZIEN"
+
+msgid "FIND PIANO"
+msgstr "PIANO ZOEKEN"

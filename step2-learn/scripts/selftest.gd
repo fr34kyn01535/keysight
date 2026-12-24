@@ -22,6 +22,7 @@ func _ready() -> void:
 	_test_key_visibility()
 	_test_input()
 	_test_key_shape()
+	_test_key_nav()
 	_test_modifiers()
 	await _test_page_sizes()
 	_test_variants()
@@ -447,6 +448,18 @@ func _test_key_shape() -> void:
 			for black: int in [61, 63]:
 				free = free and absf(v.x + PianoKeyboard.key_center_x(62) - PianoKeyboard.key_center_x(black)) > PianoKeyboard.BLACK_WIDTH / 2.0
 	_check(free, "white keys leave room for the black ones")
+
+
+func _test_key_nav() -> void:
+	print("-- menu on the piano keys")
+	var nav := KeyNav.new()
+	add_child(nav)
+	nav.show_groups([["A", "", true, [[-14, "", "first"], [0, "", "middle"], [14, "", "last"]]], ["B", "", "on", [[30, "", "too far"]]]])
+	_check(nav.keys == {36: "first", 60: "middle", 84: "last"} and KeyNav.PAUSE_KEYS == [21, 23], "keys that operate the menu are around the middle C")
+	var got := []
+	nav.pressed.connect(func(w: String) -> void: got.append(w))
+	_check(nav.note_on(60) and not nav.note_on(61) and got == ["middle"], "only marked keys do something")
+	nav.free()
 
 
 func _test_key_visibility() -> void:
