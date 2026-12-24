@@ -1482,6 +1482,8 @@ func _save_diagnostics() -> void:
 ## For screenshots: puts the app in a certain state.
 func _test_state(st: String) -> void:
 	match st:
+		"lesson":
+			_start_lesson()
 		"results":
 			_start_lesson()
 			session.set_wait_mode(false)

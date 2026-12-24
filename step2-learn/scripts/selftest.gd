@@ -194,6 +194,11 @@ func _test_session_wait() -> void:
 	var s := _load_session("01 Twinkle Twinkle Little Star (traditional).mid")
 	s.set_wait_mode(true)
 	s.speed = 1.0
+	s.restart()
+	var short_view := NoteHighway.SHORT_HEIGHT / NoteHighway.FALL_SPEED
+	_check(s.notes[0]["start"] > s.t and s.notes[0]["start"] < s.t + short_view, "first note is in view before the first key")
+	s.seek(-5.0)
+	_check(s.notes[0]["start"] < s.t + short_view, "first note is still in view after going back")
 	# The clock only starts on the first correct key.
 	var r0 := s.note_on(s.notes[0]["pitch"] + 1, 60)
 	_check(not s.playing and r0["kind"] == "free", "wrong key doesn't start the clock")
@@ -227,6 +232,9 @@ func _test_session_hand() -> void:
 	var s := _load_session("02 Frere Jacques - round (traditional).mid")
 	s.set_wait_mode(true)
 	s.set_practice_hand(1)
+	s.restart()
+	var first_right: Dictionary = s.notes.filter(func(n: Dictionary) -> bool: return n["hand"] == 1)[0]
+	_check(absf(first_right["start"] - s.t - PracticeSession.EARLY_WAIT) < 0.001, "starts at the first note of the chosen hand")
 	var right := 0
 	for n in s.notes:
 		if n["hand"] == 1:

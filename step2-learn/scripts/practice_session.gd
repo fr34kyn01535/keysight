@@ -84,7 +84,7 @@ func _build_groups() -> void:
 
 
 func restart() -> void:
-	t = (notes[0]["start"] if not notes.is_empty() else 0.0) - LEAD_IN
+	t = _start_time()
 	_session_start_t = t
 	playing = false
 	waiting = false
@@ -108,6 +108,18 @@ func restart() -> void:
 	_started_real_msec = Time.get_ticks_msec()
 	for n in notes:
 		_reset_note(n)
+
+
+## In wait mode the clock stands still until the first key, so it starts where the
+## first note to play already hangs just above that key. Otherwise the notes fall in.
+func _start_time() -> float:
+	if notes.is_empty():
+		return -LEAD_IN
+	if wait_mode:
+		for n in notes:
+			if is_practiced(n):
+				return n["start"] - EARLY_WAIT
+	return notes[0]["start"] - LEAD_IN
 
 
 func _reset_note(n: Dictionary) -> void:
@@ -146,6 +158,8 @@ func toggle_play() -> void:
 ## from there.
 func seek(seconds: float) -> void:
 	var first: float = (notes[0]["start"] if not notes.is_empty() else 0.0) - LEAD_IN
+	if wait_mode and not playing:
+		first = minf(t, _start_time())   # the clock stands still: keep the first note in view
 	t = clampf(t + seconds, first, song.duration if song else 0.0)
 	done = false
 	for n in notes:
