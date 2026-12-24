@@ -17,6 +17,7 @@ func _ready() -> void:
 	_test_midi_no_watchdog()
 	_test_translations()
 	_test_legacy_files()
+	_test_piano_sound()
 	print("=== SELF-TEST DONE: %s ===" % ("OK" if failures == 0 else "%d FAILED" % failures))
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -372,3 +373,23 @@ func _test_legacy_files() -> void:
 		DirAccess.remove_absolute(dir.path_join(f))
 	DirAccess.remove_absolute(dir + "/reports")
 	DirAccess.remove_absolute(dir)
+
+
+## Choosing samples, and voices that start, ring on with the pedal and stop.
+func _test_piano_sound() -> void:
+	print("-- piano sound")
+	var p := PianoSound.new()
+	_check(p.load_samples(["user://no_such_folder"]) == 0 and not p.available(), "no samples: silent")
+	p.enabled = true
+	p.note_on(60, 80)   # must not crash
+	p._samples = {60: {30: null, 90: null}, 63: {30: null, 90: null}}
+	p._velocities = {60: [30, 90], 63: [30, 90]}
+	var c := p.pick(61, 80)
+	_check(c["note"] == 60 and c["velocity"] == 90 and absf(c["pitch"] - 1.0595) < 0.001 and c["db"] < 0.0, "nearest sample, tuned and slightly softer")
+	_check(p.pick(62, 20)["note"] == 63 and p.pick(62, 20)["pitch"] < 1.0, "sample from above is tuned down")
+	_check(PianoSound.needs_sound(["SL STUDIO MIDI 1"]) and not PianoSound.needs_sound(["CLP-230"]), "sound on by default only for silent keyboards")
+	p.free()
+	p = PianoSound.new()
+	add_child(p)
+	_check(p.load_samples(["res://piano"]) == 120 and p.available(), "all piano samples load")
+	p.free()

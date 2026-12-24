@@ -12,6 +12,12 @@ config/features=PackedStringArray("4.6", "Mobile")
 config/use_custom_user_dir=true
 config/custom_user_dir_name="KeySight"
 
+[audio]
+
+; Short delay between key and sound (PianoSound).
+driver/mix_rate=48000
+driver/output_latency=5
+
 [display]
 
 window/vsync/vsync_mode=0

@@ -478,3 +478,6 @@ msgstr ""
 # The name of this language, in the language itself.
 msgid "English"
 msgstr ""
+
+msgid "Sound"
+msgstr ""

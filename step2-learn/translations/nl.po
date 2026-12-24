@@ -477,3 +477,6 @@ msgstr "B"
 # The name of this language, in the language itself.
 msgid "English"
 msgstr "Nederlands"
+
+msgid "Sound"
+msgstr "Geluid"

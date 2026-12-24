@@ -65,6 +65,7 @@ User data (calibration, settings, scores, reports): `~/.local/share/KeySight/`.
 | `scripts/auto_calibrator.gd` | Calibration with MIDI + controller position |
 | `scripts/piano_keyboard.gd` | 88-key keyboard at real size, layers for hint/press/flash |
 | `scripts/midi_monitor.gd`, `scripts/diagnostics.gd` | From step 1 |
+| `scripts/piano_sound.gd` | Piano sound for keyboards without their own |
 | `scripts/legacy_files.gd` | Takes over user data saved under the old Dutch names |
 | `scripts/selftest.gd` | Self-test without a headset |
 
@@ -77,4 +78,6 @@ User data (calibration, settings, scores, reports): `~/.local/share/KeySight/`.
   with `tools/make_songs.py`. Your own songs are not built into the app.
 - Font: Atkinson Hyperlegible, © 2020 Braille Institute of America, SIL Open Font License
   1.1 (`fonts/OFL.txt`).
-- The piano makes the sound itself. Godot has no MIDI output, so there is no accompaniment.
+- The piano makes the sound itself; for silent keyboards `scripts/piano_sound.gd` plays samples
+  from `piano/` (Salamander Grand Piano V3, Alexander Holm, CC BY 3.0).
+  Godot has no MIDI output, so there is no accompaniment.

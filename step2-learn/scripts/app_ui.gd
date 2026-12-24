@@ -33,6 +33,7 @@ var _tempo_label: Button
 var _keys_btn: Button
 var _pass_btn: Button
 var _hz_btn: Button
+var _sound_btn: Button
 var _hud := {}
 var _res := {}
 var _cal := {}
@@ -294,7 +295,7 @@ func _build_menu() -> void:
 	right.add_child(start)
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation", 8)
-	for spec in [["Calibrate", "calib"], ["Adjust", "tune"], ["Passthrough", "pass"], ["Keys", "keys"], ["Hz", "hz"], ["Diagnostics", "diag"]]:
+	for spec in [["Calibrate", "calib"], ["Adjust", "tune"], ["Passthrough", "pass"], ["Keys", "keys"], ["Sound", "sound"], ["Hz", "hz"], ["Diagnostics", "diag"]]:
 		var b := _button(spec[0], spec[1])
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size = Vector2(0, 58)
@@ -304,6 +305,9 @@ func _build_menu() -> void:
 			_keys_btn = b
 		elif spec[1] == "pass":
 			_pass_btn = b
+		elif spec[1] == "sound":
+			_sound_btn = b
+			b.toggle_mode = true
 		elif spec[1] == "hz":
 			_hz_btn = b
 			b.toggle_mode = true
@@ -379,6 +383,8 @@ func set_options(o: Dictionary) -> void:
 	_hz_btn.disabled = o.get("hz_disabled", true)
 	_hz_btn.tooltip_text = o.get("hz_note", "")
 	_pass_btn.button_pressed = o["passthrough"]
+	_sound_btn.button_pressed = o["sound"]
+	_sound_btn.disabled = o["sound_disabled"]
 	_updating = false
 
 
