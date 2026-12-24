@@ -34,6 +34,9 @@ var passthrough_on := false
 var origin: XROrigin3D
 var camera: XRCamera3D
 var hands := {}            # &"left"/&"right" -> XRController3D
+var dots := {}             # hand -> yellow dot
+var _hand_live := {}       # hand -> controller is switched on and tracked
+var _hand_pose := {}       # hand -> [last pose, time of its last change]
 var rays := {}             # hand -> MeshInstance3D
 var cursor: MeshInstance3D
 var keyboard: PianoKeyboard
@@ -243,7 +246,10 @@ func _sphere(r: float, color: Color) -> MeshInstance3D:
 
 func _add_pointer(ctrl: XRController3D, hand: StringName) -> void:
 	# Yellow dot = measuring point for calibration.
-	ctrl.add_child(_sphere(0.006, Color(1, 0.9, 0.1)))
+	var dot := _sphere(0.006, Color(1, 0.9, 0.1))
+	dot.visible = false
+	ctrl.add_child(dot)
+	dots[hand] = dot
 	var box := BoxMesh.new()
 	box.size = Vector3(0.0018, 0.0018, 1.0)
 	var rm := StandardMaterial3D.new()
@@ -720,8 +726,7 @@ func _pressing_point(note: int) -> Vector3:
 	# Only controllers that are really tracked (otherwise the position is 0,0,0).
 	var tracked: Array = []
 	for h in hands.keys():
-		var c: XRController3D = hands[h]
-		if c.get_has_tracking_data() and c.global_position != Vector3.ZERO:
+		if _hand_live.get(h, false):
 			tracked.append(h)
 	if tracked.is_empty():
 		return Vector3.ZERO
@@ -892,9 +897,25 @@ func _process(delta: float) -> void:
 		highway.clear()
 
 
+## A controller that is switched off can keep reporting its last pose. Real
+## tracking always moves a little, so a pose that is frozen counts as off.
+func _is_live(h: StringName, now: int) -> bool:
+	var c: XRController3D = hands[h]
+	if not c.get_has_tracking_data() or c.position == Vector3.ZERO:
+		_hand_pose.erase(h)
+		return false
+	var last: Array = _hand_pose.get(h, [])
+	if last.is_empty() or last[0] != c.transform:
+		_hand_pose[h] = [c.transform, now]
+		return true
+	return now - last[1] < 1500
+
+
 func _track_hands() -> void:
 	var now := Time.get_ticks_msec()
 	for h in hands.keys():
+		_hand_live[h] = _is_live(h, now)
+		dots[h].visible = _hand_live[h]
 		var hist: Array = _hand_hist[h]
 		hist.append([now, hands[h].global_position])
 		while hist.size() > 2 and now - hist[0][0] > 200:
@@ -911,7 +932,7 @@ func _update_pointer(delta: float) -> void:
 		var c: XRController3D = hands[h]
 		var ray: MeshInstance3D = rays[h]
 		var hit := {}
-		if c.get_has_tracking_data():
+		if _hand_live.get(h, false):
 			hit = screen.ray_hit(c.global_position, -c.global_basis.z)
 		ray.visible = not hit.is_empty()
 		if hit.is_empty():
