@@ -7,8 +7,8 @@ your real keys.
 
 ![Menu](docs/menu.png)
 
-> **Status: early.** This is a hobby project that one person has tested on one setup
-> (Steam Frame + Yamaha Clavinova CLP-230). Expect rough edges. Feedback and pull requests are
+> **Status: early.** This is a hobby project, tested on a Steam Frame with two keyboards so far
+> (see [Tested keyboards](#tested-keyboards)). Expect rough edges. Feedback and pull requests are
 > very welcome.
 
 ## Features
@@ -61,6 +61,13 @@ your real keys.
   USB-C port. Some full-speed (USB 1.1) instruments only work through a small USB hub.
 - To build: [Godot 4.6.2](https://godotengine.org/download/archive/4.6.2-stable/) with its export
   templates (they include `linux_release.arm64`)
+
+### Tested keyboards
+
+| Keyboard | Result |
+|---|---|
+| Yamaha Clavinova CLP-230 | Works. Development setup. |
+| StudioLogic SL88 Studio | Works: detected as `SL STUDIO`, calibration (fit 3.7 mm, width within 0.5 cm), wait mode and play-along at a steady 72 fps. Pedals not tested yet. It is a MIDI controller without its own sound. |
 
 ## Build
 
