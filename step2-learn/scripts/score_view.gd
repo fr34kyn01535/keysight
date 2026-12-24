@@ -1,13 +1,13 @@
 class_name ScoreView
 extends Control
-## Tekent één notenbalksysteem (een "pagina" van een paar maten) met de
-## Bravura-muziekfont (SMuFL). De pagina wordt alleen opnieuw getekend als
-## hij verandert; de cursor is een apart, licht element.
+## Draws one system of staves (a "page" of a few bars) with the
+## Bravura music font (SMuFL). The page is only redrawn when
+## it changes; the cursor is a separate, light element.
 
-const SP := 24.0                    # tussenruimte notenbalk in pixels (12 mm)
-const FONT_SIZE := 96               # SMuFL: 1 em = 4 tussenruimtes
-const TREBLE_BOTTOM := 250.0        # y van de onderste lijn (solsleutel)
-const BASS_BOTTOM := 470.0          # y van de onderste lijn (fa-sleutel)
+const SP := 24.0                    # staff space in pixels (12 mm)
+const FONT_SIZE := 96               # SMuFL: 1 em = 4 staff spaces
+const TREBLE_BOTTOM := 250.0        # y of the bottom line (treble clef)
+const BASS_BOTTOM := 470.0          # y of the bottom line (bass clef)
 const LEFT := 40.0
 const RIGHT := 40.0
 
@@ -17,7 +17,7 @@ const OK := Color("3ddc97")
 const BAD := Color("ff5a5a")
 const BG := Color(0.07, 0.08, 0.11, 0.86)
 
-# SMuFL-codepunten
+# SMuFL code points
 const G_CLEF := 0xE050
 const F_CLEF := 0xE062
 const HEAD_WHOLE := 0xE0A2
@@ -35,19 +35,19 @@ const REST := {16: 0xE4E3, 8: 0xE4E4, 4: 0xE4E5, 2: 0xE4E6, 1: 0xE4E7}
 const TIME_DIGIT0 := 0xE080
 const BRACE := 0xE000
 
-# Kruizen/mollen van de voortekening, als notenbalkpositie in de solsleutel.
+# Sharps/flats of the key signature, as staff position in the treble clef.
 const SHARP_POS := [8, 5, 9, 6, 3, 7, 4]
 const FLAT_POS := [4, 7, 3, 6, 2, 5, 1]
 
 var model: ScoreModel
 var notes: Array = []
-var hand_colors := [Color(0.74, 0.40, 1.0), Color(0.22, 0.86, 1.0)]   # rechts, links
+var hand_colors := [Color(0.74, 0.40, 1.0), Color(0.22, 0.86, 1.0)]   # right, left
 var page := -1
 var cursor16 := 0.0
 var _music: Font
 var _text: Font
 var _cursor: ColorRect
-var _bar_x: Array = []           # x-begin van elke maat op de pagina
+var _bar_x: Array = []           # x start of every bar on the page
 var _bar_w := 0.0
 var _redraw_timer := 0.0
 
@@ -69,7 +69,7 @@ func set_song(m: ScoreModel, note_list: Array) -> void:
 	set_cursor(0.0)
 
 
-## Cursor in zestienden sinds het begin. Wisselt van pagina als dat nodig is.
+## Cursor in sixteenths since the start. Changes page when needed.
 func set_cursor(pos: float) -> void:
 	cursor16 = pos
 	if model == null or model.bars.is_empty():
@@ -90,7 +90,7 @@ func set_cursor(pos: float) -> void:
 
 
 func _process(delta: float) -> void:
-	# Kleuren van gespeelde noten bijwerken, 4x per seconde is genoeg.
+	# Updating the colours of played notes 4x per second is enough.
 	_redraw_timer -= delta
 	if _redraw_timer <= 0.0 and is_visible_in_tree():
 		_redraw_timer = 0.25
@@ -98,10 +98,10 @@ func _process(delta: float) -> void:
 
 
 func _header_width() -> float:
-	var w := 2.6 * SP + 1.0 * SP   # sleutel
+	var w := 2.6 * SP + 1.0 * SP   # clef
 	w += absi(model.fifths) * 1.1 * SP
 	if page == 0:
-		w += 2.0 * SP              # maatsoort
+		w += 2.0 * SP              # time signature
 	return w + SP
 
 
@@ -134,16 +134,16 @@ func _draw() -> void:
 		return
 	var top := TREBLE_BOTTOM - 4.0 * SP
 	var bottom := BASS_BOTTOM
-	# Notenbalken
+	# Staves
 	for treble in [true, false]:
 		for l in 5:
 			var y := _y(l * 2, treble)
 			draw_line(Vector2(LEFT, y), Vector2(size.x - RIGHT, y), DIM, 2.0, true)
-	# Systeemlijn en accolade
+	# System line and brace
 	draw_line(Vector2(LEFT, top), Vector2(LEFT, bottom), INK, 3.0, true)
 	var brace_scale := (bottom - top) / (4.0 * SP)
 	_glyph(BRACE, Vector2(LEFT - 0.9 * SP * brace_scale * 0.35, bottom), INK, brace_scale)
-	# Sleutels, voortekening, maatsoort
+	# Clefs, key signature, time signature
 	var x := LEFT + 0.6 * SP
 	_glyph(G_CLEF, Vector2(x, _y(2, true)))
 	_glyph(F_CLEF, Vector2(x, _y(6, false)))
@@ -158,7 +158,7 @@ func _draw() -> void:
 		for treble in [true, false]:
 			_digits(model.num, Vector2(x + 0.2 * SP, _y(6, treble)))
 			_digits(model.den, Vector2(x + 0.2 * SP, _y(2, treble)))
-	# Maten van deze pagina
+	# Bars of this page
 	var first := page * model.bars_per_page
 	for lb in model.bars_per_page:
 		var bi := first + lb
@@ -166,7 +166,7 @@ func _draw() -> void:
 		draw_line(Vector2(bx, top), Vector2(bx, bottom), INK if bi < model.bars.size() else DIM, 2.0, true)
 		if bi >= model.bars.size():
 			continue
-		# maatnummer
+		# bar number
 		draw_string(_text, Vector2(_bar_x[lb] + 4.0, top - 1.6 * SP), str(bi + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, DIM)
 		for st in 2:
 			for e in model.bars[bi]["staves"][st]:
@@ -198,7 +198,7 @@ func _draw_event(e: Dictionary, local_bar: int, treble: bool) -> void:
 		_glyph(REST[base], Vector2(rx, _y(rpos, treble)), DIM)
 		return
 	var heads: Array = e["heads"]
-	# Ruimte maken voor voortekens: noot iets naar rechts.
+	# Make room for accidentals: shift the note slightly to the right.
 	for h in heads:
 		if h["acc"] != null:
 			x += 0.6 * SP
@@ -214,7 +214,7 @@ func _draw_event(e: Dictionary, local_bar: int, treble: bool) -> void:
 	elif base_val >= 8:
 		head = HEAD_HALF
 	var head_w := 1.18 * SP if head != HEAD_WHOLE else 1.7 * SP
-	# Steelrichting: omhoog als de noten gemiddeld onder de middelste lijn liggen.
+	# Stem direction: up if the notes are below the middle line on average.
 	var avg := 0.0
 	for h in heads:
 		avg += h["pos"]
@@ -226,7 +226,7 @@ func _draw_event(e: Dictionary, local_bar: int, treble: bool) -> void:
 		var pos: int = h["pos"]
 		var col := _head_color(h)
 		var hx := x
-		# Hulplijnen
+		# Ledger lines
 		if pos <= -2:
 			var lp := -2
 			while lp >= pos:
@@ -252,7 +252,7 @@ func _draw_event(e: Dictionary, local_bar: int, treble: bool) -> void:
 			_glyph(DOT, Vector2(hx + head_w + 0.35 * SP, _y(dpos, treble)), col)
 	if head == HEAD_WHOLE:
 		return
-	# Steel en vlag
+	# Stem and flag
 	var stem_x := x + head_w - 1.0 if up else x + 1.0
 	var y_lo := _y(lo, treble)
 	var y_hi := _y(hi, treble)
@@ -277,7 +277,7 @@ func _head_color(h: Dictionary) -> Color:
 		return BAD
 	if state == NoteHighway.OTHER_HAND:
 		return DIM
-	# Nog te spelen: noten onder de cursor in de handkleur.
+	# Still to play: notes under the cursor in the hand colour.
 	if model and absf(float(n["start_tick"]) / model.grid - cursor16) < 1.0:
 		return hand_colors[0] if n["hand"] == 1 else hand_colors[1]
 	return INK

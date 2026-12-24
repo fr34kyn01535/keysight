@@ -1,13 +1,13 @@
-"""Maakt de Steam-bibliotheekafbeeldingen voor KeySight uit de promo-afbeelding van Phil.
+"""Makes the Steam library images for KeySight from Phil's promo image.
 
-Gebruik:  python make_art.py <bronafbeelding.png>
-Uitvoer (in deze map):
-  capsule.png  600x900   staand  (Steam: <appid>p.png)
-  wide.png     920x430   liggend (Steam: <appid>.png)
-  hero.png     1920x620  banner zonder tekst (Steam: <appid>_hero.png)
-  logo.png     1600x480  woordmerk, doorzichtig (Steam: <appid>_logo.png)
-  icon.png     256x256   icoon
-De bron wordt niet aangepast.
+Usage:  python make_art.py <source_image.png>
+Output (in this folder):
+  capsule.png  600x900   portrait (Steam: <appid>p.png)
+  wide.png     920x430   landscape (Steam: <appid>.png)
+  hero.png     1920x620  banner without text (Steam: <appid>_hero.png)
+  logo.png     1600x480  wordmark, transparent (Steam: <appid>_logo.png)
+  icon.png     256x256   icon
+The source is not changed.
 """
 import os
 import sys
@@ -15,8 +15,8 @@ import sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FONT_B = os.path.join(HERE, "..", "step2-leren", "fonts", "AtkinsonHyperlegible-Bold.ttf")
-FONT_R = os.path.join(HERE, "..", "step2-leren", "fonts", "AtkinsonHyperlegible-Regular.ttf")
+FONT_B = os.path.join(HERE, "..", "step2-learn", "fonts", "AtkinsonHyperlegible-Bold.ttf")
+FONT_R = os.path.join(HERE, "..", "step2-learn", "fonts", "AtkinsonHyperlegible-Regular.ttf")
 CYAN = (64, 214, 255)
 VIOLET = (190, 92, 255)
 WHITE = (246, 248, 252)
@@ -24,7 +24,7 @@ DARK = (10, 10, 22)
 
 
 def cover(img, w, h, box=None):
-    """Snijdt `box` (of het hele beeld) bij tot verhouding w:h zonder vervormen, schaalt naar w x h."""
+    """Crops `box` (or the whole image) to the ratio w:h without distortion, scales to w x h."""
     if box:
         img = img.crop(box)
     sw, sh = img.size
@@ -41,7 +41,7 @@ def cover(img, w, h, box=None):
 
 
 def fade(img, side, length, strength=1.0, color=DARK, power=1.6):
-    """Verloop naar donker aan één kant (left/right/top/bottom)."""
+    """Fade to dark on one side (left/right/top/bottom)."""
     w, h = img.size
     mask = Image.new("L", (w, h), 0)
     px = mask.load()
@@ -60,7 +60,7 @@ def fade(img, side, length, strength=1.0, color=DARK, power=1.6):
 
 
 def wordmark(height, tagline=True):
-    """"KeySight" in Atkinson Hyperlegible Bold: "Key" wit, "Sight" cyaan naar violet, met gloed."""
+    """"KeySight" in Atkinson Hyperlegible Bold: "Key" white, "Sight" cyan to violet, with glow."""
     fb = ImageFont.truetype(FONT_B, height)
     fr = ImageFont.truetype(FONT_R, int(height * 0.20))
     key_w = fb.getlength("Key")
@@ -74,7 +74,7 @@ def wordmark(height, tagline=True):
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     x0 = (W - tw) // 2
     y0 = int(height * 0.05)
-    # Tekstmasker voor "Sight" om het verloop in te kleuren.
+    # Text mask for "Sight" to colour in the gradient.
     text = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(text)
     d.text((x0, y0), "Key", font=fb, fill=WHITE + (255,))
@@ -96,7 +96,7 @@ def wordmark(height, tagline=True):
         for c in tag:
             d.text((tx, ty), c, font=fr, fill=(225, 230, 245, 235))
             tx += fr.getlength(c) + spacing
-    # Zachte gloed + donkere schaduw voor contrast op elke achtergrond.
+    # Soft glow + dark shadow for contrast on any background.
     alpha = text.split()[3]
     shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     shadow.putalpha(alpha.filter(ImageFilter.GaussianBlur(height * 0.06)).point(lambda a: int(a * 0.85)))
@@ -118,28 +118,28 @@ def paste_center(base, overlay, cx, cy, max_w):
 
 def main(src_path):
     src = Image.open(src_path).convert("RGB")
-    S = src.width / 1254.0   # alle uitsnedes zijn gemeten op de 1254x1254-bron
+    S = src.width / 1254.0   # all crops are measured on the 1254x1254 source
     box = lambda x0, y0, x1, y1: tuple(int(v * S) for v in (x0, y0, x1, y1))
 
-    # Staand: midden van de afbeelding (met het eigen logo erin), onderste rij iconen
-    # weggewerkt met een verloop.
+    # Portrait: centre of the image (with its own logo), bottom row of icons
+    # hidden with a fade.
     cap = cover(src, 600, 900, box(209, 0, 1045, 1254))
     cap = fade(cap, "bottom", 330, 1.0, power=0.45)
     ImageDraw.Draw(cap).rectangle((0, 772, 600, 900), fill=DARK)
     cap.save(os.path.join(HERE, "capsule.png"))
 
-    # Liggend: handen en vallende noten, links donker met ons woordmerk.
+    # Landscape: hands and falling notes, dark on the left with our wordmark.
     wide = cover(src, 920, 430, box(250, 430, 1254, 900))
     wide = fade(wide, "left", 560, 0.97, power=0.9)
     wide = paste_center(wide, wordmark(150), 255, 205, 440)
     wide.save(os.path.join(HERE, "wide.png"))
 
-    # Hero: banner zonder tekst (Steam zet het logo er zelf overheen).
+    # Hero: banner without text (Steam puts the logo on top itself).
     hero = cover(src, 1920, 620, box(0, 470, 1254, 875))
     hero = fade(hero, "bottom", 120, 0.6)
     hero.save(os.path.join(HERE, "hero.png"))
 
-    # Logo: alleen het woordmerk, doorzichtig.
+    # Logo: only the wordmark, transparent.
     logo = wordmark(300)
     canvas = Image.new("RGBA", (1600, 480), (0, 0, 0, 0))
     lw = min(1500, logo.width)
@@ -149,8 +149,8 @@ def main(src_path):
     canvas.alpha_composite(logo, ((1600 - logo.width) // 2, (480 - logo.height) // 2))
     canvas.save(os.path.join(HERE, "logo.png"))
 
-    # Icoon: het embleem (klavier in een headset) uit de afbeelding.
-    # Embleem op een donkere achtergrond met een zachte violette gloed.
+    # Icon: the emblem (keyboard in a headset) from the image.
+    # Emblem on a dark background with a soft violet glow.
     emblem = src.crop(box(415, 45, 830, 205))
     icon = Image.new("RGB", (256, 256), DARK)
     m = Image.new("L", (256, 256), 0)
@@ -158,7 +158,7 @@ def main(src_path):
     icon = Image.composite(Image.new("RGB", (256, 256), (40, 30, 80)), icon, m.filter(ImageFilter.GaussianBlur(40)))
     ew = 236
     emblem = emblem.resize((ew, int(emblem.height * ew / emblem.width)), Image.LANCZOS)
-    # Alleen de lichte delen (het embleem) overnemen, niet de donkere kamer erachter.
+    # Take only the bright parts (the emblem), not the dark room behind it.
     lum = emblem.convert("L").point(lambda v: max(0, min(255, (v - 45) * 3)))
     feather = Image.new("L", emblem.size, 0)
     ImageDraw.Draw(feather).rectangle((6, 6, emblem.width - 7, emblem.height - 7), fill=255)
@@ -167,7 +167,7 @@ def main(src_path):
     mask = ImageChops.multiply(lum, feather)
     icon.paste(emblem, ((256 - ew) // 2, (256 - emblem.height) // 2), mask)
     icon.save(os.path.join(HERE, "icon.png"))
-    print("klaar:", ", ".join(f for f in sorted(os.listdir(HERE)) if f.endswith(".png")))
+    print("done:", ", ".join(f for f in sorted(os.listdir(HERE)) if f.endswith(".png")))
 
 
 if __name__ == "__main__":

@@ -1,11 +1,11 @@
 class_name VrScreen
 extends Node3D
-## Een 2D-gebruikersinterface (Control-nodes in een SubViewport) op een
-## vlak in de 3D-wereld. De straal van een controller (of de muis op de pc)
-## wordt omgerekend naar pixelcoördinaten en als muis-event doorgegeven, zodat
-## knoppen gewoon hover/ingedrukt-standen krijgen.
+## A 2D user interface (Control nodes in a SubViewport) on a
+## plane in the 3D world. The ray of a controller (or the mouse on the PC)
+## is converted to pixel coordinates and passed on as a mouse event, so
+## buttons simply get their hover/pressed states.
 
-const PX_PER_M := 2000.0   # 2 px per mm: scherp genoeg op ~0,7 m afstand
+const PX_PER_M := 2000.0   # 2 px per mm: sharp enough at ~0.7 m distance
 
 var viewport: SubViewport
 var quad: MeshInstance3D
@@ -48,7 +48,7 @@ func add_ui(c: Control) -> void:
 	viewport.add_child(c)
 
 
-## Snijpunt van een straal met het scherm: {px: Vector2, point: Vector3} of {}.
+## Intersection of a ray with the panel: {px: Vector2, point: Vector3} or {}.
 func ray_hit(from: Vector3, dir: Vector3) -> Dictionary:
 	if not is_visible_in_tree():
 		return {}
@@ -67,7 +67,7 @@ func ray_hit(from: Vector3, dir: Vector3) -> Dictionary:
 	return {"px": px, "point": global_transform * hit}
 
 
-## Is er op dit pixel iets aanklikbaars (geen doorzichtige leegte)?
+## Is there something clickable at this pixel (no transparent void)?
 func is_over_ui(px: Vector2) -> bool:
 	pointer_move(px)
 	return viewport.gui_get_hovered_control() != null

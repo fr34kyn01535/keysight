@@ -1,12 +1,12 @@
 ; Engine configuration file.
-; Piano VR - stap 1: MIDI-test voor Steam Frame (standalone, Linux ARM64)
+; Piano VR - step 1: MIDI test for the Steam Frame (standalone, Linux ARM64)
 
 config_version=5
 
 [application]
 
 config/name="Piano VR MIDI Test"
-config/description="Stap 1: controleert of de Clavinova via USB-MIDI binnenkomt op de Steam Frame, en of passthrough beschikbaar is."
+config/description="Step 1: checks that the Clavinova arrives on the Steam Frame over USB-MIDI, and that passthrough is available."
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.6", "Mobile")
 

@@ -1,0 +1,374 @@
+extends Node
+## Self-test without headset or piano: `godot --headless --path . -- --selftest`
+## Checks reading MIDI, the calibration maths and the practice logic.
+
+var failures := 0
+
+
+func _ready() -> void:
+	print("=== SELF-TEST ===")
+	TranslationServer.set_locale("en")   # the checks below look at the source text
+	_test_songs()
+	_test_calibration()
+	_test_session_play()
+	_test_session_wait()
+	_test_session_hand()
+	_test_notation()
+	_test_midi_no_watchdog()
+	_test_translations()
+	_test_legacy_files()
+	print("=== SELF-TEST DONE: %s ===" % ("OK" if failures == 0 else "%d FAILED" % failures))
+	get_tree().quit(1 if failures > 0 else 0)
+
+
+func _check(cond: bool, what: String) -> void:
+	if cond:
+		print("  ok    ", what)
+	else:
+		failures += 1
+		print("  FAIL  ", what)
+
+
+func _test_songs() -> void:
+	print("-- songs")
+	var files := DirAccess.get_files_at("res://songs")
+	_check(files.size() >= 4, "%d files in res://songs" % files.size())
+	for f in files:
+		if f.get_extension() != "mid":
+			continue
+		var s := MidiSong.load_file("res://songs/" + f)
+		var l := 0
+		var r := 0
+		var lo := 200
+		var hi := 0
+		for n in s.notes:
+			if n["hand"] == 0:
+				l += 1
+			else:
+				r += 1
+			lo = mini(lo, n["pitch"])
+			hi = maxi(hi, n["pitch"])
+		print("  %-42s %4d notes  %5.1f s  L%d/R%d  %s-%s  pedal %d  %s" % [
+			s.title, s.notes.size(), s.duration, l, r, MidiMonitor.note_name(lo), MidiMonitor.note_name(hi), s.pedal.size(), s.hand_rule])
+		_check(s.error == "" and s.notes.size() > 10 and s.duration > 5.0, "read " + f)
+		var sorted := true
+		for i in range(1, s.notes.size()):
+			if s.notes[i]["start"] < s.notes[i - 1]["start"]:
+				sorted = false
+		_check(sorted, "sorted " + f)
+	# Broken input must not crash.
+	var bad := MidiSong.new()
+	bad.parse(PackedByteArray([1, 2, 3]))
+	_check(bad.error != "", "broken file gives a clean error: " + bad.error)
+
+
+## Makes a keyboard with a known place and scale, simulates key presses with
+## noise and an outlier, and checks that the fit finds the corners again.
+func _test_calibration() -> void:
+	print("-- calibration")
+	var yaw := deg_to_rad(23.0)
+	var scale := 0.985
+	var xdir := Vector3(cos(yaw), 0, -sin(yaw))
+	var zdir := xdir.cross(Vector3.UP).normalized()
+	var left := Vector3(0.31, 0.72, -0.48)
+	var w := PianoKeyboard.nominal_width()
+	var right := left + xdir * w * scale
+	var cal := AutoCalibrator.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var notes := [21, 108, 60, 40, 83, 66, 97]
+	for note in notes:
+		var kx := PianoKeyboard.key_center_x(note) * scale
+		var depth := AutoCalibrator.DEPTH_BLACK if PianoKeyboard.is_black(note) else AutoCalibrator.DEPTH_WHITE
+		depth += rng.randf_range(-0.01, 0.01)   # not pressed at exactly the same depth
+		var p := left + xdir * kx - zdir * depth + Vector3.UP * (PianoKeyboard.key_top_y(note) - AutoCalibrator.BALL_BELOW_TOP)
+		p += Vector3(rng.randf_range(-0.002, 0.002), rng.randf_range(-0.002, 0.002), rng.randf_range(-0.002, 0.002))
+		cal.samples.append({"note": note, "p": p, "msec": 0})
+	# Outlier (e.g. wrong hand chosen): 6 cm off.
+	cal.samples.append({"note": 72, "p": left + xdir * PianoKeyboard.key_center_x(72) + Vector3(0, 0.06, 0.04), "msec": 0})
+	var f := cal.fit()
+	print("  fit: ok=%s n=%d dropped=%d scale=%.4f width=%.1f cm rms=%.1f mm %s" % [
+		f.get("ok"), f.get("n", 0), f.get("dropped", 0), f.get("scale", 0), f.get("width", 0) * 100, f.get("rms", 0) * 1000, f.get("why", "")])
+	_check(f.get("ok", false), "fit succeeded")
+	if f.get("ok", false):
+		var el: float = (f["left"] as Vector3).distance_to(left)
+		var er: float = (f["right"] as Vector3).distance_to(right)
+		print("  corner error left %.1f mm, right %.1f mm" % [el * 1000, er * 1000])
+		_check(el < 0.012 and er < 0.012, "corners within 12 mm")
+		_check(f["dropped"] >= 1, "outlier removed")
+		_check(absf(f["scale"] - scale) < 0.01, "scale recovered")
+		# Place it on a real keyboard node and compute a key back.
+		var kb := PianoKeyboard.new()
+		add_child(kb)
+		kb.place_by_corners(f["left"], f["right"], Vector3.UP, true)
+		var c4_world := kb.global_transform * Vector3(kb.local_x(60), 0, 0)
+		var c4_true := left + xdir * PianoKeyboard.key_center_x(60) * scale
+		print("  C4 centre error %.1f mm" % (c4_world.distance_to(c4_true) * 1000))
+		_check(c4_world.distance_to(c4_true) < 0.012, "C4 is in the right place")
+		kb.queue_free()
+	# Too close together -> no fit.
+	var cal2 := AutoCalibrator.new()
+	cal2.samples.append({"note": 60, "p": Vector3(0, 0.7, 0), "msec": 0})
+	cal2.samples.append({"note": 62, "p": Vector3(0.0235, 0.7, 0), "msec": 0})
+	var f2 := cal2.fit()
+	_check(not f2.get("ok", true), "too close together is refused: " + f2.get("why", ""))
+	# Wrong scale (e.g. step 1 mistake: double trigger) -> refused.
+	var cal3 := AutoCalibrator.new()
+	cal3.samples.append({"note": 21, "p": Vector3(0, 0.7, 0), "msec": 0})
+	cal3.samples.append({"note": 108, "p": Vector3(0.9, 0.7, 0), "msec": 0})
+	var f3 := cal3.fit()
+	_check(not f3.get("ok", true), "wrong width is refused: " + f3.get("why", ""))
+
+
+func _load_session(file: String) -> PracticeSession:
+	var s := PracticeSession.new()
+	s.load_song(MidiSong.load_file("res://songs/" + file))
+	return s
+
+
+## Plays all notes with timing noise; 3 missed, 2 wrong.
+func _test_session_play() -> void:
+	print("-- play along (Ode to Joy, 80%)")
+	var s := _load_session("03 Ode to Joy (Beethoven).mid")
+	s.set_wait_mode(false)
+	s.speed = 0.8
+	s.playing = true
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var dt := 1.0 / 72.0
+	var queue: Array = []   # [song_t, pitch, vel]
+	var skip := [10, 40, 70]
+	for i in s.notes.size():
+		if i in skip:
+			continue
+		var n: Dictionary = s.notes[i]
+		var off := rng.randfn(0.035, 0.03) * s.speed   # slightly late
+		queue.append([n["start"] + off, n["pitch"], clampi(n["vel"] + rng.randi_range(-10, 10), 1, 127), n["end"] + off * 0.7])
+	queue.sort_custom(func(a, b): return a[0] < b[0])
+	var qi := 0
+	var offs: Array = []
+	var wrong_sent := 0
+	var guard := 0
+	while not s.done and guard < 200000:
+		guard += 1
+		s.update(dt)
+		while qi < queue.size() and queue[qi][0] <= s.t:
+			var q: Array = queue[qi]
+			s.note_on(q[1], q[2])
+			offs.append([q[3], q[1]])
+			if qi == 30 or qi == 60:
+				s.note_on(q[1] + 1, 60)   # wrong key next to it
+				wrong_sent += 1
+			qi += 1
+		for o in offs.duplicate():
+			if o[0] <= s.t:
+				s.note_off(o[1])
+				offs.erase(o)
+	print("  hit %d  missed %d  wrong %d  (notes %d)" % [s.hits, s.missed, s.wrong, s.notes.size()])
+	_check(s.done, "song ends")
+	_check(s.missed == 3, "3 missed detected")
+	_check(s.wrong == wrong_sent, "%d wrong detected" % wrong_sent)
+	_check(s.hits == s.notes.size() - 3, "the rest hit")
+	var rep := s.build_report()
+	print("  ---\n  " + rep.replace("\n", "\n  "))
+	_check(rep.contains("Timing: average +"), "report notices late playing")
+
+
+## Wait mode: the clock must stand still until the right keys are pressed.
+func _test_session_wait() -> void:
+	print("-- wait mode (Twinkle)")
+	var s := _load_session("01 Twinkle Twinkle Little Star (traditional).mid")
+	s.set_wait_mode(true)
+	s.speed = 1.0
+	# The clock only starts on the first correct key.
+	var r0 := s.note_on(s.notes[0]["pitch"] + 1, 60)
+	_check(not s.playing and r0["kind"] == "free", "wrong key doesn't start the clock")
+	var r1 := s.note_on(s.notes[0]["pitch"], 60)
+	_check(s.playing and r1["kind"] == "hit", "correct first key starts the clock")
+	# Play the rest of the first chord (e.g. the left hand) too.
+	for k in s.groups[0]["idx"]:
+		if s.notes[k]["state"] == NoteHighway.PENDING:
+			s.note_on(s.notes[k]["pitch"], 60)
+	var dt := 1.0 / 72.0
+	for i in 400:
+		s.update(dt)
+	var g1: float = s.groups[1]["time"]
+	_check(absf(s.t - g1) < 0.001 and s.waiting, "clock waits at chord 2 (t=%.2f, chord %.2f)" % [s.t, g1])
+	var r2 := s.note_on(40, 60)
+	_check(r2["kind"] == "wrong" or r2["kind"] == "other", "another key counts as wrong")
+	# Play all chords.
+	var guard := 0
+	while not s.done and guard < 100000:
+		guard += 1
+		if s.waiting:
+			for k in s.groups[s._gi]["idx"]:
+				if s.notes[k]["state"] == NoteHighway.PENDING:
+					s.note_on(s.notes[k]["pitch"], 70)
+		s.update(dt)
+	_check(s.done and s.missed == 0 and s.hits == s.notes.size(), "all %d notes hit in wait mode" % s.notes.size())
+
+
+func _test_session_hand() -> void:
+	print("-- per hand (Frere Jacques, right only)")
+	var s := _load_session("02 Frere Jacques - round (traditional).mid")
+	s.set_wait_mode(true)
+	s.set_practice_hand(1)
+	var right := 0
+	for n in s.notes:
+		if n["hand"] == 1:
+			right += 1
+	var guard := 0
+	s.playing = true
+	while not s.done and guard < 200000:
+		guard += 1
+		if s.waiting:
+			for k in s.groups[s._gi]["idx"]:
+				if s.notes[k]["state"] == NoteHighway.PENDING:
+					s.note_on(s.notes[k]["pitch"], 70)
+		s.update(1.0 / 72.0)
+	_check(s.done and s.hits == right, "only right-hand notes needed (%d of %d)" % [s.hits, s.notes.size()])
+
+
+func _test_notation() -> void:
+	print("-- score")
+	var sp := ScoreModel.spell(61, 2)
+	_check(sp["letter"] == 0 and sp["alter"] == 1, "C#4 in D major spelled as C sharp")
+	sp = ScoreModel.spell(61, -3)
+	_check(sp["letter"] == 1 and sp["alter"] == -1, "C#4 in E flat major spelled as D flat")
+	_check(ScoreModel.staff_pos(ScoreModel.spell(64, 0)["step"], true) == 0, "E4 on the bottom line (treble clef)")
+	_check(ScoreModel.staff_pos(ScoreModel.spell(77, 0)["step"], true) == 8, "F5 on the top line")
+	_check(ScoreModel.staff_pos(ScoreModel.spell(43, 0)["step"], false) == 0, "G2 on the bottom line (bass clef)")
+	_check(ScoreModel.staff_pos(ScoreModel.spell(60, 0)["step"], true) == -2, "middle C on the first ledger line")
+	_check(ScoreModel.key_alter(3, 1) == 1 and ScoreModel.key_alter(6, -1) == -1 and ScoreModel.key_alter(0, 1) == 0, "key signature: F sharp in G, B flat in F")
+	_check(ScoreModel.note_value(5) == 4 and ScoreModel.note_value(6) == 6 and ScoreModel.note_value(16) == 16, "quantise note values")
+	# Key estimation: G major scale
+	var g_notes: Array = []
+	var scale := [55, 57, 59, 60, 62, 64, 66, 67, 71, 74, 79, 62, 67]
+	for i in scale.size():
+		g_notes.append({"pitch": scale[i], "start": i * 0.5, "end": i * 0.5 + 0.45})
+	_check(ScoreModel.estimate_key(g_notes)[0] == 1, "G major recognised (1 sharp): %s" % [ScoreModel.estimate_key(g_notes)])
+	# Ode to Joy: C major, 4/4, first bar = four quarter notes in the right hand
+	var song := MidiSong.load_file("res://songs/03 Ode to Joy (Beethoven).mid")
+	var sess := PracticeSession.new()
+	sess.load_song(song)
+	var m := ScoreModel.new()
+	m.build(song, sess.notes)
+	print("  Ode to Joy: %d bars, %d/%d, key signature %d, %d bars per page" % [m.bars.size(), m.num, m.den, m.fifths, m.bars_per_page])
+	_check(m.fifths == 0 and m.num == 4 and m.den == 4, "C major and 4/4")
+	var first: Array = m.bars[0]["staves"][0]
+	var durs := []
+	for e in first:
+		durs.append(e["dur"])
+	_check(durs == [4, 4, 4, 4], "first bar right hand = four quarter notes: %s" % [durs])
+	_check(m.bars.size() == 16, "16 bars")
+	# Accidentals within a bar: F#4 and then F4 -> natural sign
+	var acc_notes: Array = [
+		{"pitch": 66, "start": 0.0, "end": 0.4, "start_tick": 0, "end_tick": 480, "hand": 1},
+		{"pitch": 65, "start": 0.5, "end": 0.9, "start_tick": 480, "end_tick": 960, "hand": 1},
+		{"pitch": 48, "start": 0.0, "end": 1.9, "start_tick": 0, "end_tick": 1920, "hand": 0},
+	]
+	var fake := MidiSong.new()
+	fake.key_sig = 0
+	var m2 := ScoreModel.new()
+	m2.build(fake, acc_notes)
+	var tre: Array = m2.bars[0]["staves"][0]
+	_check(tre[0]["heads"][0]["acc"] == 1 and tre[1]["heads"][0]["acc"] == 0, "F sharp then F in one bar: sharp, then natural sign")
+	_check(tre.size() == 3 and tre[2]["rest"], "rest filled in after the notes")
+	var bas: Array = m2.bars[0]["staves"][1]
+	_check(bas[0]["dur"] == 16, "whole note in the bass")
+
+
+## Regression test (bug of 14 Nov): a connected MIDI device must never be
+## "disconnected" because it is silent or because a system file looks
+## empty. After a minute without events the device must still be there.
+func _test_midi_no_watchdog() -> void:
+	print("-- MIDI without watchdog")
+	var m := MidiMonitor.new()   # deliberately not added to the tree: don't open real MIDI
+	m.devices = PackedStringArray(["Test piano"])
+	var lost := [false]
+	m.devices_changed.connect(func(d: PackedStringArray) -> void:
+		if d.is_empty():
+			lost[0] = true)
+	for i in 60 * 60:
+		m._process(1.0 / 60.0)
+	_check(not lost[0] and m.devices.size() == 1, "60 s of silence: piano stays connected")
+	m.free()
+
+
+## Every language must have every text, with the same placeholders (%d, %s, ...)
+## in the same order; otherwise formatting only breaks in that language.
+func _test_translations() -> void:
+	print("-- translations")
+	var fmt := RegEx.create_from_string("%[+]?[0-9]*[.]?[0-9]*[a-z%]")
+	var holders := func(s: String) -> Array:
+		return fmt.search_all(s).map(func(m: RegExMatch) -> String: return m.get_string())
+	# All tr("...") in the source (in an export the scripts can't be read: empty then).
+	var used := {}
+	var call := RegEx.create_from_string("(?:\\btr|\\.translate)\\(\"((?:[^\"\\\\]|\\\\.)*)\"\\)")
+	for f in DirAccess.get_files_at("res://scripts"):
+		if f.get_extension() == "gd" and f != "selftest.gd":
+			for m in call.search_all(FileAccess.get_file_as_string("res://scripts/" + f)):
+				used[m.get_string(1).c_unescape()] = true
+	var langs := Languages.codes().filter(func(c: String) -> bool: return c != Languages.SOURCE)
+	_check("nl" in langs and "de" in langs, "languages found: %s" % [langs])
+	var ids := used.duplicate()   # also fixed texts without tr(): everything the template has
+	var template := RegEx.create_from_string("(?m)^msgid \"((?:[^\"\\\\]|\\\\.)+)\"$")
+	var in_template := {}
+	for m in template.search_all(FileAccess.get_file_as_string(Languages.DIR + "/messages.pot")):
+		in_template[m.get_string(1).c_unescape()] = true
+	if not in_template.is_empty():   # the template is not part of an export
+		var absent := used.keys().filter(func(id: String) -> bool: return not id in in_template)
+		_check(absent.is_empty(), "messages.pot has every text %s" % [absent])
+	ids.merge(in_template)
+	for lang in langs:
+		for id in Languages.catalog(lang).get_message_list():
+			ids[String(id)] = true
+	for lang in langs:
+		var t := Languages.catalog(lang)
+		var have := t.get_message_list()
+		var missing := ids.keys().filter(func(id: String) -> bool: return not id in have or String(t.get_message(id)) == "")
+		_check(missing.is_empty(), "%s: %d texts, nothing untranslated %s" % [lang, have.size(), missing])
+		var bad := ids.keys().filter(func(id: String) -> bool:
+			return not id in missing and holders.call(id) != holders.call(String(t.get_message(id))))
+		_check(bad.is_empty(), "%s: placeholders match %s" % [lang, bad])
+	for want in [["en", "Done"], ["nl", "Klaar"], ["de", "Fertig"], ["xx", "Done"]]:
+		Languages.use(want[0])
+		_check(tr("Done") == want[1], "language %s: %s" % [want[0], tr("Done")])
+	Languages.use("de")
+	_check(MidiMonitor.note_name(71) == "H4", "German: key B4 is called H4")
+	TranslationServer.set_locale("en")
+
+
+## Files with the old Dutch names must be taken over without losing anything.
+func _test_legacy_files() -> void:
+	print("-- old file names")
+	var dir := "user://selftest_legacy"
+	DirAccess.make_dir_recursive_absolute(dir + "/rapporten")
+	var old := ConfigFile.new()
+	old.set_value("klavier", "basis", Transform3D(Basis.IDENTITY, Vector3(1, 2, 3)))
+	old.set_value("klavier", "bijstelling", Vector4(1, 2, 3, 4))
+	old.save(dir + "/kalibratie.cfg")
+	old = ConfigFile.new()
+	old.set_value("oefenen", "wachten", false)
+	old.set_value("oefenen", "tempo", 0.7)
+	old.set_value("beeld", "weergave", 1)
+	old.save(dir + "/instellingen.cfg")
+	old = ConfigFile.new()
+	old.set_value("beste", "a.mid", 91.5)
+	old.save(dir + "/scores.cfg")
+	for i in 2:   # running it twice must change nothing
+		LegacyFiles.migrate(dir, dir)
+	var c := ConfigFile.new()
+	c.load(dir + "/calibration.cfg")
+	_check(c.get_value("keyboard", "base", Transform3D.IDENTITY).origin == Vector3(1, 2, 3) and c.get_value("keyboard", "offset", Vector4.ZERO) == Vector4(1, 2, 3, 4), "calibration kept")
+	c = ConfigFile.new()
+	c.load(dir + "/settings.cfg")
+	_check(c.get_value("practice", "wait", true) == false and c.get_value("practice", "tempo", 1.0) == 0.7 and c.get_value("view", "mode", 2) == 1, "settings kept")
+	c = ConfigFile.new()
+	c.load(dir + "/scores.cfg")
+	_check(c.get_value("best", "a.mid", 0.0) == 91.5, "best scores kept")
+	_check(DirAccess.dir_exists_absolute(dir + "/reports") and not FileAccess.file_exists(dir + "/kalibratie.cfg"), "reports moved, old files gone")
+	for f in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir.path_join(f))
+	DirAccess.remove_absolute(dir + "/reports")
+	DirAccess.remove_absolute(dir)

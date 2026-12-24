@@ -1,30 +1,30 @@
 class_name ScoreModel
 extends RefCounted
-## Zet de noten van een MIDI-bestand om naar eenvoudige notatie: maten,
-## notenbalken (rechterhand = solsleutel, linkerhand = fa-sleutel),
-## nootwaarden op een 16e-raster, toonsoort en voortekens.
-## Leest alleen; verandert niets aan het lied of de les.
+## Converts the notes of a MIDI file to simple notation: bars,
+## staves (right hand = treble clef, left hand = bass clef),
+## note values on a 16th grid, key signature and accidentals.
+## Read-only; changes nothing in the song or the lesson.
 ##
-## Benadering: MIDI bevat geen echte notatie. Noten worden gekwantiseerd op
-## zestienden, noten over de maatstreep worden afgekapt (geen overbindingen),
-## en rusten worden eenvoudig opgevuld.
+## Approximation: MIDI has no real notation. Notes are quantised to
+## sixteenths, notes across the bar line are cut off (no ties),
+## and rests are filled in simply.
 
-const STD_VALUES := [16, 12, 8, 6, 4, 3, 2, 1]   # in zestienden (12/6/3 = gepunteerd)
+const STD_VALUES := [16, 12, 8, 6, 4, 3, 2, 1]   # in sixteenths (12/6/3 = dotted)
 
-# Krumhansl-Kessler toonsoortprofielen.
+# Krumhansl-Kessler key profiles.
 const MAJOR := [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88]
 const MINOR := [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17]
-# Grondtoon (toonklasse) van een majeurtoonsoort -> aantal kruizen (+) of mollen (-).
+# Tonic (pitch class) of a major key -> number of sharps (+) or flats (-).
 const PC_TO_FIFTHS := {0: 0, 7: 1, 2: 2, 9: 3, 4: 4, 11: 5, 6: 6, 1: -5, 8: -4, 3: -3, 10: -2, 5: -1}
 const SHARP_ORDER := [3, 0, 4, 1, 5, 2, 6]   # F C G D A E B (letters 0=C..6=B)
 const FLAT_ORDER := [6, 2, 5, 1, 4, 0, 3]    # B E A D G C F
 const LETTER_PC := [0, 2, 4, 5, 7, 9, 11]
 
 var tpq := 480
-var grid := 120               # ticks per zestiende
+var grid := 120               # ticks per sixteenth
 var num := 4
 var den := 4
-var bar_len := 16             # zestienden per maat
+var bar_len := 16             # sixteenths per bar
 var fifths := 0
 var minor := false
 var key_from_file := false
@@ -53,7 +53,7 @@ func build(song: MidiSong, notes: Array) -> void:
 	_layout(notes)
 
 
-## Schat de toonsoort met Krumhansl-profielen. Geeft [fifths, mineur].
+## Estimates the key with Krumhansl profiles. Returns [fifths, minor].
 static func estimate_key(notes: Array) -> Array:
 	var hist := []
 	hist.resize(12)
@@ -95,7 +95,7 @@ static func _corr(hist: Array, prof: Array, tonic: int) -> float:
 	return num_ / sqrt(dh * dp)
 
 
-## Voorteken van een letter in de toonsoort: -1 mol, 0, +1 kruis.
+## Accidental of a letter in the key: -1 flat, 0, +1 sharp.
 static func key_alter(letter: int, key_fifths: int) -> int:
 	if key_fifths > 0 and SHARP_ORDER.find(letter) < key_fifths:
 		return 1
@@ -104,7 +104,7 @@ static func key_alter(letter: int, key_fifths: int) -> int:
 	return 0
 
 
-## Spelling van een toonhoogte: {letter, alter, step} met step = octaaf*7+letter.
+## Spelling of a pitch: {letter, alter, step} with step = octave*7+letter.
 static func spell(pitch: int, key_fifths: int) -> Dictionary:
 	var pc := pitch % 12
 	var letter := LETTER_PC.find(pc)
@@ -120,12 +120,12 @@ static func spell(pitch: int, key_fifths: int) -> Dictionary:
 	return {"letter": letter, "alter": alter, "step": octave * 7 + letter}
 
 
-## Notenbalkpositie: 0 = onderste lijn, elke stap = halve tussenruimte.
+## Staff position: 0 = bottom line, every step = half a space.
 static func staff_pos(step: int, treble: bool) -> int:
-	return step - (30 if treble else 18)   # E4 resp. G2 op de onderste lijn
+	return step - (30 if treble else 18)   # E4 and G2 on the bottom line
 
 
-## Splitst een duur (zestienden) in de grootste standaardwaarde die past.
+## Reduces a duration (sixteenths) to the largest standard value that fits.
 static func note_value(dur16: int) -> int:
 	for v in STD_VALUES:
 		if v <= dur16:
@@ -135,14 +135,14 @@ static func note_value(dur16: int) -> int:
 
 func _layout(notes: Array) -> void:
 	var max_bar := 0
-	var per_staff := [{}, {}]   # staf -> {start16: [note_idx...]}
+	var per_staff := [{}, {}]   # staff -> {start16: [note_idx...]}
 	for i in notes.size():
 		var n: Dictionary = notes[i]
 		if not n.has("start_tick"):
 			continue
 		var s16 := roundi(float(n["start_tick"]) / grid)
-		# MIDI-noten worden vaak iets korter gespeeld dan genoteerd (legato-gat):
-		# een kleine marge naar boven afronden.
+		# MIDI notes are often played slightly shorter than written (legato gap):
+		# round up by a small margin.
 		var len16 := (float(n["end_tick"]) - float(n["start_tick"])) / grid
 		var e16 := s16 + maxi(1, roundi(len16 + 0.35))
 		var st := 0 if n["hand"] == 1 else 1
@@ -177,7 +177,7 @@ func _layout(notes: Array) -> void:
 			heads.sort_custom(func(a, c): return a["pos"] < c["pos"])
 			bars[bi]["staves"][st].append({"pos": pos, "dur": note_value(dur), "rest": false, "heads": heads})
 			min_dur = mini(min_dur, note_value(dur))
-	# Voortekens per maat en rusten opvullen.
+	# Accidentals per bar and filling in rests.
 	for bar in bars:
 		for st in 2:
 			var evs: Array = bar["staves"][st]
@@ -185,13 +185,13 @@ func _layout(notes: Array) -> void:
 			_accidentals(evs)
 			bar["staves"][st] = _fill_rests(evs)
 			max_events = maxi(max_events, evs.size())
-	# Maten per pagina volgens de dichtheid: zestienden hebben meer ruimte nodig.
+	# Bars per page by density: sixteenths need more room.
 	var px_per16 := 22.0 if min_dur >= 4 else (28.0 if min_dur >= 2 else 40.0)
 	bars_per_page = clampi(floori(1560.0 / (bar_len * px_per16 + 70.0)), 1, 4)
 
 
 func _accidentals(evs: Array) -> void:
-	var current := {}   # (stap) -> alter in deze maat
+	var current := {}   # (step) -> alter in this bar
 	for e in evs:
 		for h in e["heads"]:
 			var step: int = h["pos"]
@@ -218,7 +218,7 @@ func _fill_rests(evs: Array) -> Array:
 	return out
 
 
-## Rusten per tel (eenvoudig): vul aan tot de volgende tel, dan hele tellen.
+## Rests per beat (simple): fill up to the next beat, then whole beats.
 func _rests(pos: int, length: int) -> Array:
 	var out: Array = []
 	var beat := maxi(int(16 / den), 1)
@@ -240,6 +240,6 @@ func page_count() -> int:
 	return maxi(1, ceili(float(bars.size()) / bars_per_page))
 
 
-## Positie in zestienden voor een tick.
+## Position in sixteenths for a tick.
 func pos16(tick: float) -> float:
 	return tick / grid

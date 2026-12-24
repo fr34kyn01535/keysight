@@ -1,27 +1,27 @@
 class_name NoteHighway
 extends Node3D
-## Vallende noten (zoals Synthesia), als kind van het PianoKeyboard.
+## Falling notes (like Synthesia), as a child of the PianoKeyboard.
 ##
-## De noten vallen in een verticaal vlak op de achterrand van de toetsen.
-## De onderkant van een balk raakt de toets precies op het moment dat je
-## hem moet aanslaan; de lengte van de balk is de duur van de noot.
-## Idee en kleuren per hand naar piARno (MIT), code nieuw geschreven.
+## The notes fall in a vertical plane on the back edge of the keys.
+## The bottom of a bar touches the key exactly when you have to
+## press it; the length of the bar is the duration of the note.
+## Idea and colours per hand from piARno (MIT), code newly written.
 
-const FALL_SPEED := 0.22      # meter per seconde liedtijd
-const MAX_HEIGHT := 0.45      # standaardhoogte van de baan
-const SHORT_HEIGHT := 0.26    # korter als de partituur er ook staat
+const FALL_SPEED := 0.22      # metres per second of song time
+const MAX_HEIGHT := 0.45      # default height of the highway
+const SHORT_HEIGHT := 0.26    # shorter when the score is shown too
 
-## Hoogte van de baan (lookahead = max_height / FALL_SPEED).
+## Height of the highway (lookahead = max_height / FALL_SPEED).
 var max_height := MAX_HEIGHT:
 	set(v):
 		max_height = v
 		if _guides:
 			_guides.scale = Vector3(1, v / MAX_HEIGHT, 1)
 const BAR_DEPTH := 0.006
-const HINT_LEAD := 1.0        # seconden vooraf dat de toets begint op te lichten
+const HINT_LEAD := 1.0        # seconds before the note that the key starts to light up
 
-const COLOR_RIGHT := Color(0.74, 0.40, 1.0)   # rechterhand violet (zoals de artwork)
-const COLOR_LEFT := Color(0.22, 0.86, 1.0)    # linkerhand cyaan
+const COLOR_RIGHT := Color(0.74, 0.40, 1.0)   # right hand violet (like the artwork)
+const COLOR_LEFT := Color(0.22, 0.86, 1.0)    # left hand cyan
 const COLOR_HIT := Color(0.25, 0.95, 0.35)
 const COLOR_MISS := Color(0.45, 0.45, 0.45)
 
@@ -29,7 +29,7 @@ enum { PENDING, HIT, MISSED, OTHER_HAND }
 
 var keyboard: PianoKeyboard
 var notes: Array[Dictionary] = []
-var practice_hand := -1   # -1 beide, 0 links, 1 rechts
+var practice_hand := -1   # -1 both, 0 left, 1 right
 
 var _mm: MultiMesh
 var _mmi: MultiMeshInstance3D
@@ -46,7 +46,7 @@ func _init(kb: PianoKeyboard) -> void:
 func _ready() -> void:
 	_plane_z = -PianoKeyboard.WHITE_LENGTH + 0.004
 	_base_y = PianoKeyboard.WHITE_HEIGHT + PianoKeyboard.BLACK_HEIGHT
-	# Gloeiende, afgeronde tegels + lichtbundels (shaders/note.gdshader).
+	# Glowing, rounded tiles + light beams (shaders/note.gdshader).
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/note.gdshader")
 	mat.render_priority = 2
@@ -67,7 +67,7 @@ func _ready() -> void:
 	_build_guides()
 
 
-## Dunne verticale lijnen bij elke C en F, zodat je de baan kunt volgen.
+## Thin vertical lines at every C and F, so you can follow the lanes.
 func _build_guides() -> void:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -82,7 +82,7 @@ func _build_guides() -> void:
 	var xs: Array[float] = []
 	for n in range(PianoKeyboard.LOWEST_NOTE, PianoKeyboard.HIGHEST_NOTE + 1):
 		if n % 12 == 0 or n % 12 == 5:
-			# naad links van C en F
+			# seam to the left of C and F
 			xs.append(PianoKeyboard.key_center_x(n) - PianoKeyboard.WHITE_WIDTH / 2.0 - keyboard.total_width / 2.0)
 	mm.instance_count = xs.size()
 	for i in xs.size():
@@ -105,8 +105,8 @@ static func hand_color(hand: int, black: bool) -> Color:
 	return c
 
 
-## Tekent alle noten rond liedtijd `t` en geeft de toets-hints terug:
-## { noot: [kleur, sterkte] }.
+## Draws all notes around song time `t` and returns the key hints:
+## { note: [colour, strength] }.
 func update_view(t: float, cursor: int) -> Dictionary:
 	var hints := {}
 	var lookahead := max_height / FALL_SPEED
@@ -136,7 +136,7 @@ func update_view(t: float, cursor: int) -> Dictionary:
 		elif state == MISSED:
 			col = COLOR_MISS
 			alpha = 0.5
-		# Hint op de toets: oplichten in de seconde voor de aanslag.
+		# Hint on the key: lights up in the second before the note.
 		if state != OTHER_HAND:
 			var s := 0.0
 			if start > t:
@@ -154,12 +154,12 @@ func update_view(t: float, cursor: int) -> Dictionary:
 		var z := _plane_z + (0.002 if black else 0.0)
 		var h := top - bottom
 		var y0 := _base_y
-		# Lichtbundel: van de toets omhoog, voor noten die er bijna zijn of klinken.
+		# Light beam: up from the key, for notes that are close or sounding.
 		if state != OTHER_HAND and start - t < 1.2:
 			var s_beam := clampf(1.0 - (start - t) / 1.2, 0.0, 1.0)
 			beams.append([x, y0, z - 0.002, w * 1.6, max_height, col, 1.0, s_beam])
 		tiles.append([x, y0 + bottom, z, w, h, col, alpha])
-		# Gloed waar de balk de toets raakt.
+		# Glow where the bar touches the key.
 		if start <= t and state != OTHER_HAND:
 			var since := t - start
 			var puff := 1.0 + 0.8 * maxf(0.0, 1.0 - since / 0.18)
@@ -173,8 +173,8 @@ func update_view(t: float, cursor: int) -> Dictionary:
 	return hints
 
 
-## item = [x, onderkant_y, z, breedte, hoogte, kleur, alpha, (sterkte)]
-## modus 0 = tegel (onderkant op y), 1 = bundel, 2 = gloed (midden op y).
+## item = [x, bottom_y, z, width, height, colour, alpha, (strength)]
+## mode 0 = tile (bottom at y), 1 = beam, 2 = glow (centre at y).
 func _put(idx: int, item: Array) -> void:
 	var mode := 0.0
 	var strength := 1.0

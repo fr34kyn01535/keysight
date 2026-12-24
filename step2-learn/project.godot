@@ -1,12 +1,12 @@
 ; Engine configuration file.
-; KeySight - piano leren op de Steam Frame (standalone, Linux ARM64)
+; KeySight - learn piano on the Steam Frame (standalone, Linux ARM64)
 
 config_version=5
 
 [application]
 
 config/name="KeySight"
-config/description="KeySight: vallende noten op de echte piano, wachtmodus, MIDI-bestanden, feedback en automatische kalibratie."
+config/description="KeySight: falling notes on your real piano, wait mode, MIDI files, feedback and automatic calibration."
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.6", "Mobile")
 config/use_custom_user_dir=true
@@ -15,6 +15,10 @@ config/custom_user_dir_name="KeySight"
 [display]
 
 window/vsync/vsync_mode=0
+
+[internationalization]
+
+locale/fallback="en"
 
 [rendering]
 

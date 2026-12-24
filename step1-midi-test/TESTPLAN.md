@@ -1,108 +1,108 @@
-# Testplan stap 1: Clavinova CLP-230 → Steam Frame (USB-MIDI)
+# Test plan step 1: Clavinova CLP-230 → Steam Frame (USB-MIDI)
 
-Doel: vóór we lessen bouwen, zeker weten dat (a) de headset de piano ziet, (b) een
-native Godot-app de noten binnenkrijgt en (c) passthrough beschikbaar is voor apps.
-Reken op ongeveer 45 minuten. Vul de tabel onderaan in en stuur me het bestand
-`piano_vr_diagnose.txt` terug.
+Goal: before we build lessons, be sure that (a) the headset sees the piano, (b) a
+native Godot app receives the notes and (c) passthrough is available to apps.
+Allow about 45 minutes. Fill in the table at the bottom and send me the file
+`piano_vr_diagnostics.txt`.
 
-## Wat je nodig hebt
+## What you need
 
-- Clavinova CLP-230 met een **USB-B naar USB-C**-kabel (of USB-B naar USB-A plus hub).
-- **Sterk aangeraden:** een kleine USB-C-hub met USB 2.0-poorten en **PD-doorvoer** (opladen).
-  De CLP-230 is een "full-speed" USB 1.1-apparaat. Precies dat type apparaat faalt op dit moment
-  soms op de directe poort van de Frame en werkt wel via een hub
-  ([SteamOS issue #2846](https://github.com/valvesoftware/steamos/issues/2846)). Met een PD-hub
-  laadt de Frame bovendien op terwijl je speelt.
-- Pc met de **SteamOS Devkit Client** en **Godot 4.6** (met export templates).
-- Steam Frame met **Developer Mode** aan (Instellingen › Systeem › Developer Mode), met een wachtwoord ingesteld.
+- Clavinova CLP-230 with a **USB-B to USB-C** cable (or USB-B to USB-A plus a hub).
+- **Strongly recommended:** a small USB-C hub with USB 2.0 ports and **PD pass-through** (charging).
+  The CLP-230 is a "full-speed" USB 1.1 device. Exactly that kind of device currently sometimes fails
+  on the Frame's direct port and does work through a hub
+  ([SteamOS issue #2846](https://github.com/valvesoftware/steamos/issues/2846)). With a PD hub
+  the Frame also charges while you play.
+- PC with the **SteamOS Devkit Client** and **Godot 4.6** (with export templates).
+- Steam Frame with **Developer Mode** on (Settings › System › Developer Mode) and a password set.
 
 ---
 
-## Fase 0: ziet SteamOS de piano? (10 min, nog zonder app)
+## Phase 0: does SteamOS see the piano? (10 min, no app yet)
 
-1. Zet de piano aan en verbind hem **rechtstreeks** met de Frame.
-2. Log in vanaf je pc: `ssh steamos@<ip-van-de-headset>`
-3. Voer uit en bewaar de uitvoer:
+1. Switch the piano on and connect it **directly** to the Frame.
+2. Log in from your PC: `ssh steamos@<headset-ip>`
+3. Run this and keep the output:
    ```bash
    cat /proc/asound/cards
    ls -l /dev/snd/
    lsusb 2>/dev/null || ls /sys/bus/usb/devices/
    sudo dmesg | tail -40
    ```
-   **Goed:** in `cards` staat een Yamaha-regel (bv. `CLP-230` of `Digital Piano`) en in `/dev/snd/` staat een `midiC?D0`.
-   **Fout:** in `dmesg` staat `error -71` of `device descriptor read`. Probeer dan de hub (stap 5).
-4. Ruwe MIDI-test (vervang `C1` door het nummer uit stap 3):
+   **Good:** `cards` has a Yamaha line (e.g. `CLP-230` or `Digital Piano`) and `/dev/snd/` has a `midiC?D0`.
+   **Bad:** `dmesg` shows `error -71` or `device descriptor read`. Then try the hub (step 5).
+4. Raw MIDI test (replace `C1` with the number from step 3):
    ```bash
    cat /dev/snd/midiC1D0 | od -An -tx1 -w3
    ```
-   Speel een paar toetsen. Je moet regels zien zoals `90 3c 45` (noot aan) en `90 3c 00` (noot los).
-   Een `fe` die steeds terugkomt is "active sensing" van de Clavinova, dat is normaal. Stop met Ctrl+C.
-5. Lukt het niet direct, herhaal 3 en 4 **via de hub**. Lukt het nog niet, test de 5-pins
-   **MIDI OUT** van de piano met een class-compliant USB-MIDI-kabel (ook via de hub).
+   Play a few keys. You should see lines such as `90 3c 45` (note on) and `90 3c 00` (note released).
+   An `fe` that keeps coming back is the Clavinova's "active sensing", which is normal. Stop with Ctrl+C.
+5. If it doesn't work directly, repeat 3 and 4 **through the hub**. If it still doesn't work, test the
+   piano's 5-pin **MIDI OUT** with a class-compliant USB-MIDI cable (also through the hub).
 
-Als fase 0 slaagt, is de grootste onzekerheid van het project weg.
+If phase 0 succeeds, the project's biggest uncertainty is gone.
 
-## Fase 1 (optioneel): app op je pc
+## Phase 1 (optional): the app on your PC
 
-1. Open de map `step1-midi-test` in Godot 4.6 (Import › `project.godot`).
-2. Druk op F5. Zonder headset start de app in een gewoon venster.
-3. Zonder piano: start met `-- --demo` (Project › Project Settings › Run › Main Run Args `--demo`,
-   of vanaf de commandoregel `godot --path . -- --demo`). Je ziet dan nepnoten oplichten.
-4. Met de piano aan je pc: elke aanslag moet oplichten. (Op Windows heeft de CLP-230
-   mogelijk de Yamaha USB-MIDI-driver nodig. Op Linux en de Frame niet.)
+1. Open the folder `step1-midi-test` in Godot 4.6 (Import › `project.godot`).
+2. Press F5. Without a headset the app starts in a normal window.
+3. Without a piano: start with `-- --demo` (Project › Project Settings › Run › Main Run Args `--demo`,
+   or from the command line `godot --path . -- --demo`). You will see fake notes light up.
+4. With the piano connected to your PC: every key press should light up. (On Windows the CLP-230
+   may need the Yamaha USB-MIDI driver. On Linux and the Frame it doesn't.)
 
-## Fase 2: app op de Steam Frame
+## Phase 2: the app on the Steam Frame
 
 1. In Godot: Project › Export › preset **Steam Frame Arm64** › Export Project
-   (niet "Export PCK"). Of vanaf de commandoregel:
+   (not "Export PCK"). Or from the command line:
    `godot --headless --path . --export-release "Steam Frame Arm64"`
-   Het resultaat staat in `build/frame-arm64/`.
+   The result is in `build/frame-arm64/`.
 2. SteamOS Devkit Client › Title Upload:
    - Name: `Piano VR MIDI Test`
    - Local Folder: `build/frame-arm64`
    - Start Command: `PianoVRMidiTest.arm64`
    - Runtime: **Steam Linux Runtime 3.0 ARM64 (Sniper)**
-3. Upload, en dan Start. De app staat ook in je bibliotheek onder Non-Steam › Devkit Game.
-4. Als het diagnosepaneel `Geluidsdriver: Dummy` toont: zet bij Eigenschappen › Startopties
-   `%command% --audio-driver ALSA` en start opnieuw. (Godot laadt de ALSA-MIDI-bibliotheek alleen
-   mee met een echte geluidsdriver.)
+3. Upload, then Start. The app is also in your library under Non-Steam › Devkit Game.
+4. If the diagnostics panel shows `Audio driver: Dummy`: set
+   `%command% --audio-driver ALSA` under Properties › Launch Options and start again. (Godot only loads
+   the ALSA MIDI library with a real audio driver.)
 
-### Bediening in de headset
+### Controls in the headset
 
-| Knop | Actie |
+| Button | Action |
 |---|---|
-| Rechter trekker | Kalibreren: 1e keer linkervoorhoek van A0, 2e keer rechtervoorhoek van C8 (geel bolletje = meetpunt) |
-| A / X | Passthrough aan/uit |
-| B / Y | MIDI opnieuw scannen (na loskoppelen/aansluiten) |
-| Linker trekker | Statistieken op nul + diagnose opslaan |
+| Right trigger | Calibrate: 1st time front left corner of A0, 2nd time front right corner of C8 (yellow dot = measuring point) |
+| A / X | Passthrough on/off |
+| B / Y | Rescan MIDI (after unplugging/plugging in) |
+| Left trigger | Reset statistics + save diagnostics |
 
-## Checklist op de headset
+## Checklist on the headset
 
-| # | Test | Hoe | Verwacht | Resultaat |
+| # | Test | How | Expected | Result |
 |---|---|---|---|---|
-| 1 | Geluidsdriver | Diagnosepaneel rechts | `PulseAudio` of `ALSA`, niet `Dummy` | |
-| 2 | OpenXR | Diagnosepaneel | `OpenXR geinitialiseerd: true`, systeemnaam staat erbij | |
-| 3 | Passthrough | Diagnosepaneel + kijken | `ALPHA_BLEND ... true` en je ziet je kamer achter het klavier | |
-| 4 | USB | Diagnosepaneel | Regel met `0499` en `<== YAMAHA`, snelheid 12 | |
-| 5 | MIDI-ingang | Bovenste paneel | De naam van de Clavinova in plaats van "GEEN MIDI-apparaat" | |
-| 6 | Alle 88 toetsen | Glissando van A0 naar C8, wit en zwart | Elke toets licht op, A0 en C8 ook | |
-| 7 | Aanslag | Heel zacht, dan heel hard | Velocity loopt van ongeveer 5-20 tot 110-127; kleur van blauw naar oranje | |
-| 8 | Polyfonie | Beide onderarmen op de toetsen, dan loslaten | "Max tegelijk" 15 of meer; daarna "Ingedrukt nu 0" en Aanslagen = Losgelaten | |
-| 9 | Pedalen | Elk pedaal langzaam indrukken | sustain (CC64), sostenuto (CC66) en soft (CC67) bewegen; noteer of sustain tussenwaarden geeft | |
-| 10 | Vertraging | Snelle herhaalde noten | Licht en klank voelen gelijktijdig | |
-| 11 | Hotplug | Kabel los en terug, dan B/Y | Apparaat verschijnt opnieuw | |
-| 12 | Kalibratie | Rechter trekker op A0 links-voor, dan C8 rechts-voor | Gemeten ≈ 122 cm; virtueel klavier valt op het echte (noteer afwijking in cm) | |
-| 13 | Stabiliteit | 10 minuten spelen | Geen hangende noten, geen haperingen | |
-| 14 | Opladen (hub) | Met PD-hub en lader | Batterij stijgt of blijft gelijk | |
+| 1 | Audio driver | Diagnostics panel on the right | `PulseAudio` or `ALSA`, not `Dummy` | |
+| 2 | OpenXR | Diagnostics panel | `OpenXR initialised: true`, with the system name | |
+| 3 | Passthrough | Diagnostics panel + look | `ALPHA_BLEND ... true` and you see your room behind the keyboard | |
+| 4 | USB | Diagnostics panel | Line with `0499` and `<== YAMAHA`, speed 12 | |
+| 5 | MIDI input | Top panel | The name of the Clavinova instead of "NO MIDI device" | |
+| 6 | All 88 keys | Glissando from A0 to C8, white and black | Every key lights up, including A0 and C8 | |
+| 7 | Velocity | Very soft, then very hard | Velocity runs from about 5-20 to 110-127; colour from blue to orange | |
+| 8 | Polyphony | Both forearms on the keys, then release | "Max at once" 15 or more; then "Held now 0" and Key presses = Released | |
+| 9 | Pedals | Press each pedal slowly | sustain (CC64), sostenuto (CC66) and soft (CC67) move; note whether sustain gives values in between | |
+| 10 | Latency | Fast repeated notes | Light and sound feel simultaneous | |
+| 11 | Hotplug | Unplug the cable and plug it back in, then B/Y | Device appears again | |
+| 12 | Calibration | Right trigger on A0 front left, then C8 front right | Measured ≈ 122 cm; virtual keyboard sits on the real one (note the difference in cm) | |
+| 13 | Stability | Play for 10 minutes | No stuck notes, no stutter | |
+| 14 | Charging (hub) | With a PD hub and charger | Battery rises or stays level | |
 
-## Resultaten terugsturen
+## Sending back the results
 
-De app schrijft `piano_vr_diagnose.txt` bij het opstarten en telkens als je op de linker
-trekker drukt. Het volledige pad staat bovenaan in het diagnosepaneel (`user://`).
-Kopieer het naar je pc, bijvoorbeeld:
+The app writes `piano_vr_diagnostics.txt` at startup and every time you pull the left
+trigger. The full path is at the top of the diagnostics panel (`user://`).
+Copy it to your PC, for example:
 
 ```bash
-scp "steamos@<ip-van-de-headset>:~/.local/share/godot/app_userdata/Piano VR MIDI Test/piano_vr_diagnose.txt" .
+scp "steamos@<headset-ip>:~/.local/share/godot/app_userdata/Piano VR MIDI Test/piano_vr_diagnostics.txt" .
 ```
 
-Stuur me dat bestand, de uitvoer van fase 0 en de ingevulde tabel. Daarmee beslissen we stap 2.
+Send me that file, the output of phase 0 and the completed table. They decide what step 2 will be.

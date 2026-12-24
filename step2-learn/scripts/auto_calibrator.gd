@@ -1,19 +1,19 @@
 class_name AutoCalibrator
 extends RefCounted
-## Automatische kalibratie: je drukt met het gele bolletje van een controller
-## een paar echte toetsen in. Via MIDI weten we precies wélke toets dat was,
-## dus elk paar (toets, positie van het bolletje) is een meetpunt. Een
-## kleinste-kwadratenlijn door die punten legt het virtuele klavier precies
-## over de 88 echte toetsen, inclusief de breedte (schaal) van jouw piano.
+## Automatic calibration: you press a few real keys with the yellow dot of a
+## controller. MIDI tells us exactly which key it was, so every pair
+## (key, position of the dot) is a measuring point. A least-squares
+## line through those points puts the virtual keyboard exactly over
+## the 88 real keys, including the width (scale) of your piano.
 
-const DEPTH_WHITE := 0.020   # m: bolletje drukt ~2 cm achter de voorrand van een witte toets
-const DEPTH_BLACK := 0.075   # m: idem zwarte toets (die begint 5,5 cm naar achteren)
-const BALL_BELOW_TOP := 0.004   # m: midden bolletje t.o.v. bovenkant toets in rust (toets is ingedrukt)
+const DEPTH_WHITE := 0.020   # m: the dot presses ~2 cm behind the front edge of a white key
+const DEPTH_BLACK := 0.075   # m: same for a black key (which starts 5.5 cm further back)
+const BALL_BELOW_TOP := 0.004   # m: centre of the dot relative to the top of the key at rest (key is pressed)
 const MAX_RESIDUAL := 0.020
-const MIN_SPAN := 0.30       # m: punten moeten minstens zo ver uit elkaar liggen
-const MAX_SCALE_DEV := 0.05  # max 5% afwijking van 23,5 mm per witte toets
+const MIN_SPAN := 0.30       # m: points must be at least this far apart
+const MAX_SCALE_DEV := 0.05  # at most 5% off from 23.5 mm per white key
 const DEBOUNCE := 0.40       # s
-const CHORD_REJECT := 0.08   # s: twee aanslagen zo kort na elkaar = onduidelijk
+const CHORD_REJECT := 0.08   # s: two key presses this close together = ambiguous
 
 var samples: Array = []      # [{note, p: Vector3, msec}]
 var last_fit := {}
@@ -26,7 +26,7 @@ func reset() -> void:
 	rejected = 0
 
 
-## Voegt een meetpunt toe. Geeft een korte uitleg terug.
+## Adds a measuring point. Returns a short explanation.
 func add_sample(note: int, p: Vector3) -> String:
 	var now := Time.get_ticks_msec()
 	if not samples.is_empty():
@@ -35,19 +35,19 @@ func add_sample(note: int, p: Vector3) -> String:
 		if dt < CHORD_REJECT and last["note"] != note:
 			samples.pop_back()
 			rejected += 1
-			return "Twee toetsen tegelijk: beide punten genegeerd. Druk één toets per keer."
+			return tr("Two keys at once: both points ignored. Press one key at a time.")
 		if dt < DEBOUNCE and last["note"] == note:
 			return ""
-	# Zelfde toets opnieuw: vervang het oude punt.
+	# Same key again: replace the old point.
 	for i in range(samples.size() - 1, -1, -1):
 		if samples[i]["note"] == note:
 			samples.remove_at(i)
-	# Ver van de huidige lijn (bv. elleboog op de toetsen)? Dan negeren.
+	# Far from the current line (e.g. elbow on the keys)? Then ignore it.
 	if last_fit.get("ok", false):
 		var pred: Vector3 = predict(note)
 		if pred.distance_to(p) > 0.15:
 			rejected += 1
-			return "Punt %s ligt %.0f cm naast de verwachting en is genegeerd." % [
+			return tr("Point %s is %.0f cm off from where it was expected and was ignored.") % [
 				MidiMonitor.note_name(note), pred.distance_to(p) * 100.0]
 	samples.append({"note": note, "p": p, "msec": now})
 	last_fit = fit()
@@ -57,14 +57,14 @@ func add_sample(note: int, p: Vector3) -> String:
 func status_text() -> String:
 	var n := samples.size()
 	if n == 0:
-		return "Druk met het gele bolletje op een witte toets helemaal links, vlak bij de voorrand."
+		return tr("Press a white key at the far left with the yellow dot, close to the front edge.")
 	if not last_fit.get("ok", false):
-		return "%d punt(en). %s" % [n, last_fit.get("why", "Druk nog een toets, ver van de vorige.")]
-	return "%d punten, passing %.1f mm, breedte %.1f cm (schaal %.3f). Nog een paar toetsen verspreid is nauwkeuriger; trekker = klaar." % [
+		return tr("%d point(s). %s") % [n, last_fit.get("why", tr("Press another key, far from the last one."))]
+	return tr("%d points, fit %.1f mm, width %.1f cm (scale %.3f). A few more keys spread out will be more accurate; trigger = done.") % [
 		n, last_fit["rms"] * 1000.0, last_fit["width"] * 100.0, last_fit["scale"]]
 
 
-## Voorspelde positie van het bolletje voor een toets (volgens de huidige fit).
+## Predicted position of the dot for a key (according to the current fit).
 func predict(note: int) -> Vector3:
 	if not last_fit.get("ok", false):
 		return Vector3.ZERO
@@ -101,7 +101,7 @@ func fit() -> Dictionary:
 		var r := _fit_once(use)
 		if not r.get("ok_shape", false):
 			return r
-		# Uitschieters verwijderen (alleen als er genoeg punten zijn).
+		# Remove outliers (only if there are enough points).
 		if r["max_res"] > MAX_RESIDUAL and use.size() >= 4:
 			use.remove_at(r["worst"])
 			dropped += 1
@@ -111,13 +111,13 @@ func fit() -> Dictionary:
 		var why := ""
 		if r["span"] < MIN_SPAN:
 			ok = false
-			why = "Punten liggen te dicht bij elkaar (%.0f cm). Druk ook een toets ver aan de andere kant." % (r["span"] * 100.0)
+			why = tr("Points are too close together (%.0f cm). Also press a key far over on the other side.") % (r["span"] * 100.0)
 		elif absf(r["scale"] - 1.0) > MAX_SCALE_DEV:
 			ok = false
-			why = "Breedte klopt niet (schaal %.2f). Druk precies met het gele bolletje, één toets per keer." % r["scale"]
+			why = tr("The width is off (scale %.2f). Press exactly with the yellow dot, one key at a time.") % r["scale"]
 		elif r["max_res"] > MAX_RESIDUAL:
 			ok = false
-			why = "Punten passen slecht op één lijn (%.0f mm). Druk nog wat toetsen." % (r["max_res"] * 1000.0)
+			why = tr("Points don't fit one line well (%.0f mm). Press a few more keys.") % (r["max_res"] * 1000.0)
 		r["ok"] = ok
 		r["why"] = why
 		return r
@@ -129,7 +129,7 @@ func _fit_once(use: Array) -> Dictionary:
 	for s in use:
 		notes_seen[s["note"]] = true
 	if notes_seen.size() < 2:
-		return {"ok": false, "ok_shape": false, "why": "Druk nog een toets, ver van de vorige."}
+		return {"ok": false, "ok_shape": false, "why": tr("Press another key, far from the last one.")}
 	var xs: Array[float] = []
 	var ps: Array[Vector3] = []
 	for s in use:
@@ -137,15 +137,15 @@ func _fit_once(use: Array) -> Dictionary:
 		ps.append(s["p"])
 	var l := _line_fit(xs, ps)
 	if l.is_empty():
-		return {"ok": false, "ok_shape": false, "why": "Druk nog een toets, ver van de vorige."}
+		return {"ok": false, "ok_shape": false, "why": tr("Press another key, far from the last one.")}
 	var d: Vector3 = l[1]
 	var dh := Vector3(d.x, 0, d.z)
 	var scale := dh.length()
 	if scale < 1e-4:
-		return {"ok": false, "ok_shape": false, "why": "Kan geen richting bepalen."}
+		return {"ok": false, "ok_shape": false, "why": tr("Can't determine the direction.")}
 	var xdir := dh / scale
-	var zdir := xdir.cross(Vector3.UP).normalized()   # naar de speler toe
-	# Elk punt verschuiven naar de voorrand en naar de onderkant van het klavier.
+	var zdir := xdir.cross(Vector3.UP).normalized()   # towards the player
+	# Shift every point to the front edge and to the bottom of the keyboard.
 	var qs: Array[Vector3] = []
 	for i in use.size():
 		var note: int = use[i]["note"]
@@ -156,7 +156,7 @@ func _fit_once(use: Array) -> Dictionary:
 	var l2 := _line_fit(xs, qs)
 	var a: Vector3 = l2[0]
 	var d2: Vector3 = l2[1]
-	# Horizontaal houden: hoogte = gemiddelde.
+	# Keep horizontal: height = average.
 	var my := 0.0
 	for q in qs:
 		my += q.y
@@ -168,13 +168,13 @@ func _fit_once(use: Array) -> Dictionary:
 	for x in xs:
 		mx += x
 	mx /= xs.size()
-	# Lijn door het gemiddelde punt met horizontale richting.
+	# Line through the mean point with a horizontal direction.
 	var mid_q := Vector3.ZERO
 	for q in qs:
 		mid_q += q
 	mid_q /= qs.size()
 	var left := Vector3(mid_q.x, my, mid_q.z) - d2h * mx
-	# Residuen t.o.v. de horizontale lijn.
+	# Residuals relative to the horizontal line.
 	var max_res := 0.0
 	var worst := 0
 	var ss := 0.0

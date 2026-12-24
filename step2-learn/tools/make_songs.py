@@ -145,7 +145,7 @@ def fur_elise():
                "A4:2 r:1 C4:1 E4:1 A4:1 "
                "B4:2 r:1 E4:1 C5:1 B4:1 "
                "A4:6")
-    # Opmaat: de eerste twee zestienden vallen aan het eind van maat 1.
+    # Pickup: the first two sixteenths fall at the end of bar 1.
     pickup_shift = 4 * s
     rh = [(t + pickup_shift, d, p) for t, d, p in voice(rh_spec, s)]
     bar = 6.0 * s

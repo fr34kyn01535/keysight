@@ -41,10 +41,10 @@ void fragment() {
 		float edge = exp(-abs(d) / 0.0007);
 		float glow = exp(-max(d, 0.0) / 0.0045) * (1.0 - fill);
 		glow *= 1.0 - smoothstep(MARGIN * 0.55, MARGIN * 0.95, max(d, 0.0));
-		// Verloop binnenin: helderder onderaan (waar de noot de toets raakt).
+		// Gradient inside: brighter at the bottom (where the note touches the key).
 		float hgt = clamp((p.y + size.y * 0.5) / max(size.y, 0.001), 0.0, 1.0);
 		vec3 inner = col * mix(1.05, 0.62, hgt);
-		// Glanzende streep in het midden, zoals neonbuis.
+		// Shiny streak in the middle, like a neon tube.
 		float core = exp(-pow(p.x / max(size.x * 0.22, 0.0005), 2.0));
 		inner = mix(inner, mix(col, vec3(1.0), 0.45), core * 0.35 * fill);
 		vec3 rimc = mix(col, vec3(1.0), 0.35);

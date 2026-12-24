@@ -1,21 +1,21 @@
 class_name PianoKeyboard
 extends Node3D
-## Virtueel 88-toetsenklavier op ware grootte (A0 = MIDI 21 t/m C8 = MIDI 108).
+## Virtual 88-key keyboard at real size (A0 = MIDI 21 to C8 = MIDI 108).
 ##
-## Lokale assen: +X loopt van laag naar hoog, -Z wijst van de voorrand van de
-## toetsen naar achteren (weg van de speler), +Y is omhoog.
-## Oorsprong = voorrand van de toetsen, midden tussen de linkerrand van A0 en
-## de rechterrand van C8, op de onderkant van de witte toetsen.
+## Local axes: +X runs from low to high, -Z points from the front edge of the
+## keys to the back (away from the player), +Y is up.
+## Origin = front edge of the keys, halfway between the left edge of A0 and
+## the right edge of C8, at the bottom of the white keys.
 ##
-## Elke toets heeft drie lagen die elk frame samengevoegd worden:
-##   1. ingedrukt (echte piano)   -> kleur per aanslag of feedbackkleur
-##   2. flits (raak/fout)         -> korte kleur die uitdooft
-##   3. hint (vallende noot komt) -> kleur van de noot, sterkte 0..1
+## Every key has three layers that are combined each frame:
+##   1. pressed (real piano)      -> colour by velocity or feedback colour
+##   2. flash (hit/wrong)         -> short colour that fades out
+##   3. hint (note is coming)     -> colour of the note, strength 0..1
 
 const LOWEST_NOTE := 21
 const HIGHEST_NOTE := 108
 
-# Standaardmaten van een akoestisch/digitaal klavier, in meter.
+# Standard dimensions of an acoustic/digital keyboard, in metres.
 const WHITE_WIDTH := 0.0235
 const WHITE_LENGTH := 0.150
 const WHITE_HEIGHT := 0.012
@@ -24,8 +24,8 @@ const BLACK_LENGTH := 0.095
 const BLACK_HEIGHT := 0.010
 const KEY_GAP := 0.0008
 
-## Verschuiving van elke zwarte toets t.o.v. de naad tussen de twee witte
-## toetsen waar hij tussen ligt (in meter).
+## Offset of each black key from the seam between the two white
+## keys it sits between (in metres).
 const BLACK_SHIFT := {1: -0.0020, 3: 0.0020, 6: -0.0028, 8: 0.0, 10: 0.0028}
 
 const COLOR_WHITE := Color(0.95, 0.95, 0.95, 0.45)
@@ -33,19 +33,19 @@ const COLOR_BLACK := Color(0.25, 0.25, 0.30, 0.85)
 const COLOR_HIT_LOW := Color(0.2, 0.6, 1.0, 0.9)
 const COLOR_HIT_HIGH := Color(1.0, 0.35, 0.15, 0.95)
 
-## Zichtbaarheid van de toetsen zelf (hints en aanslagen blijven zichtbaar).
-## 1 = vol, 0.35 = zwak, 0 = uit.
+## Visibility of the keys themselves (hints and key presses stay visible).
+## 1 = solid, 0.35 = faint, 0 = off.
 var base_alpha := 1.0:
 	set(v):
 		base_alpha = v
 		_dirty_all()
 
-var _keys := {}            # midi-noot -> MeshInstance3D
-var _materials := {}       # midi-noot -> StandardMaterial3D
-var _base_y := {}          # midi-noot -> rust-hoogte
-var _pressed := {}         # noot -> Color (ingedrukt)
-var _flash := {}           # noot -> [Color, resterende tijd, totale tijd]
-var _hint := {}            # noot -> [Color, sterkte]
+var _keys := {}            # MIDI note -> MeshInstance3D
+var _materials := {}       # MIDI note -> StandardMaterial3D
+var _base_y := {}          # MIDI note -> rest height
+var _pressed := {}         # note -> Color (pressed)
+var _flash := {}           # note -> [Color, remaining time, total time]
+var _hint := {}            # note -> [Color, strength]
 var _dirty := {}
 var total_width := 0.0
 
@@ -58,7 +58,7 @@ static func is_black(note: int) -> bool:
 	return (note % 12) in [1, 3, 6, 8, 10]
 
 
-## X-positie van het midden van een toets, gemeten vanaf de linkerrand van A0.
+## X position of the centre of a key, measured from the left edge of A0.
 static func key_center_x(note: int) -> float:
 	var whites_before := 0
 	for n in range(LOWEST_NOTE, note):
@@ -81,12 +81,12 @@ static func nominal_width() -> float:
 	return white_key_count() * WHITE_WIDTH
 
 
-## Lokale X van het midden van een toets (oorsprong = midden van het klavier).
+## Local X of the centre of a key (origin = middle of the keyboard).
 func local_x(note: int) -> float:
 	return key_center_x(note) - total_width / 2.0
 
 
-## Bovenkant van een toets in lokale Y.
+## Top of a key in local Y.
 static func key_top_y(note: int) -> float:
 	return WHITE_HEIGHT + BLACK_HEIGHT if is_black(note) else WHITE_HEIGHT
 
@@ -105,7 +105,7 @@ func _build() -> void:
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.albedo_color = COLOR_BLACK if black else COLOR_WHITE
-		# Zwarte toetsen altijd boven de witte tekenen (doorzichtig sorteren).
+		# Always draw black keys above the white ones (transparency sorting).
 		mat.render_priority = 1 if black else 0
 		var mi := MeshInstance3D.new()
 		mi.name = "Key%d" % note
@@ -129,7 +129,7 @@ func _build() -> void:
 		_base_y[note] = y
 
 
-## Echte toets ingedrukt/losgelaten. Zonder kleur: blauw (zacht) tot oranje (hard).
+## Real key pressed/released. Without a colour: blue (soft) to orange (hard).
 func set_key(note: int, pressed: bool, velocity: int = 64, color = null) -> void:
 	if not _keys.has(note):
 		return
@@ -143,7 +143,7 @@ func set_key(note: int, pressed: bool, velocity: int = 64, color = null) -> void
 	_dirty[note] = true
 
 
-## Korte gekleurde flits (bv. groen = raak, rood = fout).
+## Short coloured flash (e.g. green = hit, red = wrong).
 func flash(note: int, color: Color, seconds: float = 0.35) -> void:
 	if not _keys.has(note):
 		return
@@ -151,7 +151,7 @@ func flash(note: int, color: Color, seconds: float = 0.35) -> void:
 	_dirty[note] = true
 
 
-## Vooraankondiging van een noot: kleur en sterkte 0..1. Sterkte 0 = weg.
+## Announces a note: colour and strength 0..1. Strength 0 = gone.
 func set_hint(note: int, color: Color, strength: float) -> void:
 	if not _keys.has(note):
 		return
@@ -218,19 +218,19 @@ func _apply(note: int) -> void:
 	_keys[note].position.y = _base_y[note] - down
 
 
-## Plaatst het klavier zodat de linkervoorhoek van A0 op `left` ligt en de
-## rechtervoorhoek van C8 op `right`. `up` is de wereld-verticaal.
-## Met `stretch` wordt het klavier in de breedte geschaald naar de gemeten
-## breedte (echte piano's wijken een paar mm af van de standaardmaat).
-## Geeft de gemeten breedte terug.
+## Places the keyboard so that the front left corner of A0 is at `left` and the
+## front right corner of C8 at `right`. `up` is the world vertical.
+## With `stretch` the keyboard is scaled in width to the measured
+## width (real pianos differ a few mm from the standard size).
+## Returns the measured width.
 func place_by_corners(left: Vector3, right: Vector3, up: Vector3 = Vector3.UP, stretch: bool = false) -> float:
 	var x_axis := right - left
-	x_axis -= up * x_axis.dot(up)   # horizontaal houden
+	x_axis -= up * x_axis.dot(up)   # keep horizontal
 	var measured := x_axis.length()
 	if measured < 0.1:
 		return measured
 	x_axis = x_axis.normalized()
-	var z_axis := x_axis.cross(up).normalized()   # wijst naar de speler toe
+	var z_axis := x_axis.cross(up).normalized()   # points towards the player
 	var y_axis := z_axis.cross(x_axis).normalized()
 	var mid := (left + right) / 2.0
 	var sx := measured / total_width if stretch else 1.0

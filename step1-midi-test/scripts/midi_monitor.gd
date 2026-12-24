@@ -1,11 +1,11 @@
 class_name MidiMonitor
 extends Node
-## Opent alle MIDI-ingangen, vertaalt Godot-MIDI-events naar eenvoudige
-## signalen en houdt statistieken bij voor de test.
+## Opens all MIDI inputs, turns Godot MIDI events into simple
+## signals and keeps statistics for the test.
 ##
-## Hotplug: Godot scant MIDI-apparaten alleen bij open_midi_inputs(). Zolang
-## er geen apparaat is, scannen we daarom elke paar seconden opnieuw, zodat je
-## de piano ook kunt aansluiten nadat de app al draait.
+## Hotplug: Godot only scans MIDI devices in open_midi_inputs(). So while
+## there is no device we rescan every few seconds, which lets you
+## connect the piano after the app has started.
 
 signal note_on(note: int, velocity: int, channel: int)
 signal note_off(note: int, channel: int)
@@ -16,19 +16,19 @@ signal raw_event(text: String)
 const RESCAN_INTERVAL := 3.0
 
 var devices := PackedStringArray()
-var held := {}                 # noot -> velocity
+var held := {}                 # note -> velocity
 var total_note_ons := 0
 var total_note_offs := 0
 var total_events := 0
 var max_polyphony := 0
-var orphan_note_offs := 0      # note-off zonder voorafgaande note-on
-var sustain := 0               # CC64 (0..127, Clavinova stuurt half-pedaal)
+var orphan_note_offs := 0      # note-off without a preceding note-on
+var sustain := 0               # CC64 (0..127, the Clavinova sends half-pedal)
 var sostenuto := 0             # CC66
 var soft := 0                  # CC67
 var velocity_min := 128
 var velocity_max := -1
 var last_event_msec := 0
-var other_messages := {}       # naam -> aantal (clock, active sensing, ...)
+var other_messages := {}       # name -> count (clock, active sensing, ...)
 
 var _rescan_timer := 0.0
 var _opened := false
@@ -38,9 +38,9 @@ func _ready() -> void:
 	rescan()
 
 
-## Godot laadt libasound (nodig voor ALSA-MIDI) alleen mee met de ALSA- of
-## PulseAudio-geluidsdriver. Met de Dummy-driver (bv. --headless) crasht
-## open_midi_inputs(), dus dan slaan we MIDI over.
+## Godot only loads libasound (needed for ALSA MIDI) with the ALSA or
+## PulseAudio audio driver. With the Dummy driver (e.g. --headless)
+## open_midi_inputs() crashes, so we skip MIDI then.
 static func midi_backend_ok() -> bool:
 	if OS.get_name() != "Linux":
 		return true
@@ -50,11 +50,11 @@ static func midi_backend_ok() -> bool:
 
 func rescan() -> void:
 	if not midi_backend_ok():
-		raw_event.emit("[fout] geluidsdriver '%s': MIDI uitgeschakeld. Start met --audio-driver ALSA" % AudioServer.get_driver_name())
+		raw_event.emit("[error] audio driver '%s': MIDI disabled. Start with --audio-driver ALSA" % AudioServer.get_driver_name())
 		set_process(false)
 		return
-	# Alleen sluiten als we eerder geopend hebben: close zonder open kan
-	# crashen in Godot 4.6 (gezien in headless-modus).
+	# Only close if we opened before: close without open can
+	# crash in Godot 4.6 (seen in headless mode).
 	if _opened:
 		OS.close_midi_inputs()
 	OS.open_midi_inputs()
@@ -63,7 +63,7 @@ func rescan() -> void:
 	if now != devices:
 		devices = now
 		devices_changed.emit(devices)
-	raw_event.emit("[scan] %d MIDI-ingang(en): %s" % [devices.size(), ", ".join(devices)])
+	raw_event.emit("[scan] %d MIDI input(s): %s" % [devices.size(), ", ".join(devices)])
 
 
 func _process(delta: float) -> void:
@@ -93,7 +93,7 @@ func _input(event: InputEvent) -> void:
 	last_event_msec = Time.get_ticks_msec()
 	match e.message:
 		MIDI_MESSAGE_NOTE_ON:
-			# Veel toetsenborden sturen "note on met velocity 0" als note-off.
+			# Many keyboards send "note on with velocity 0" as note-off.
 			if e.velocity == 0:
 				_handle_off(e.pitch, e.channel)
 			else:
@@ -109,13 +109,13 @@ func _input(event: InputEvent) -> void:
 				67:
 					soft = e.controller_value
 			control_change.emit(e.controller_number, e.controller_value, e.channel)
-			raw_event.emit("CC%-3d = %3d   kan %d" % [e.controller_number, e.controller_value, e.channel + 1])
+			raw_event.emit("CC%-3d = %3d   ch %d" % [e.controller_number, e.controller_value, e.channel + 1])
 		_:
 			var n := _message_name(e.message)
 			other_messages[n] = int(other_messages.get(n, 0)) + 1
-			# Klok/active sensing niet in het log spammen.
+			# Don't spam the log with clock/active sensing.
 			if e.message != MIDI_MESSAGE_TIMING_CLOCK and e.message != MIDI_MESSAGE_ACTIVE_SENSING:
-				raw_event.emit("%s  kan %d" % [n, e.channel + 1])
+				raw_event.emit("%s  ch %d" % [n, e.channel + 1])
 
 
 func _handle_on(note: int, velocity: int, channel: int) -> void:
@@ -125,7 +125,7 @@ func _handle_on(note: int, velocity: int, channel: int) -> void:
 	velocity_min = mini(velocity_min, velocity)
 	velocity_max = maxi(velocity_max, velocity)
 	note_on.emit(note, velocity, channel)
-	raw_event.emit("AAN  %-4s (%3d)  vel %3d  kan %d" % [note_name(note), note, velocity, channel + 1])
+	raw_event.emit("ON   %-4s (%3d)  vel %3d  ch %d" % [note_name(note), note, velocity, channel + 1])
 
 
 func _handle_off(note: int, channel: int) -> void:
@@ -134,7 +134,7 @@ func _handle_off(note: int, channel: int) -> void:
 		orphan_note_offs += 1
 	held.erase(note)
 	note_off.emit(note, channel)
-	raw_event.emit("UIT  %-4s (%3d)            kan %d" % [note_name(note), note, channel + 1])
+	raw_event.emit("OFF  %-4s (%3d)            ch %d" % [note_name(note), note, channel + 1])
 
 
 static func note_name(note: int) -> String:

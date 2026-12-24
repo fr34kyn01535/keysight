@@ -1,0 +1,479 @@
+# KeySight interface texts. msgid is the English source text used in scripts/*.gd.
+msgid ""
+msgstr ""
+"Language: nl\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "learn on your own piano"
+msgstr "leer spelen op je eigen piano"
+
+msgid "SONGS"
+msgstr "LIEDJES"
+
+msgid "MODE"
+msgstr "MODUS"
+
+msgid "Wait"
+msgstr "Wachten"
+
+msgid "Play along"
+msgstr "Meespelen"
+
+msgid "HANDS"
+msgstr "HANDEN"
+
+msgid "Both"
+msgstr "Beide"
+
+msgid "Left"
+msgstr "Links"
+
+msgid "Right"
+msgstr "Rechts"
+
+msgid "TEMPO"
+msgstr "TEMPO"
+
+msgid "VIEW"
+msgstr "BEELD"
+
+msgid "Falling"
+msgstr "Vallend"
+
+msgid "Score"
+msgstr "Partituur"
+
+msgid "Start"
+msgstr "Start"
+
+msgid "Calibrate"
+msgstr "Kalibreren"
+
+msgid "Adjust"
+msgstr "Bijstellen"
+
+msgid "Passthrough"
+msgstr "Passthrough"
+
+msgid "Diagnostics"
+msgstr "Diagnose"
+
+msgid "HITS"
+msgstr "RAAK"
+
+msgid "Pause"
+msgstr "Pauze"
+
+msgid "Resume"
+msgstr "Verder"
+
+msgid "Restart"
+msgstr "Opnieuw"
+
+msgid "Menu"
+msgstr "Menu"
+
+msgid "Done!"
+msgstr "Klaar!"
+
+msgid "WRONG"
+msgstr "FOUT"
+
+msgid "MISSED"
+msgstr "GEMIST"
+
+msgid "STREAK"
+msgstr "REEKS"
+
+msgid "Next song"
+msgstr "Volgend lied"
+
+msgid "Beautiful!"
+msgstr "Prachtig!"
+
+msgid "Well done!"
+msgstr "Goed gedaan!"
+
+msgid "Done, keep practising"
+msgstr "Klaar, nog even oefenen"
+
+msgid "Play it again and see if your streak gets longer."
+msgstr "Speel het nog eens en kijk of je reeks langer wordt."
+
+msgid "No difficult passages: 85% or better throughout"
+msgstr "Geen lastige stukken: overal 85% of beter"
+
+msgid "Timing: not measured in wait mode"
+msgstr "Timing: in wachtmodus niet gemeten"
+
+msgid "Panel up"
+msgstr "Scherm hoger"
+
+msgid "Panel down"
+msgstr "Scherm lager"
+
+msgid "Tilt more"
+msgstr "Meer kantelen"
+
+msgid "Tilt less"
+msgstr "Minder kantelen"
+
+msgid "Done"
+msgstr "Klaar"
+
+msgid "Cancel"
+msgstr "Annuleren"
+
+msgid "Back"
+msgstr "Terug"
+
+msgid "No songs found"
+msgstr "Geen liedjes gevonden"
+
+msgid "Hold a controller and press real keys with the yellow dot, one at a time, close to the front edge.\nStart at the far left, then the far right, then a few in the middle. Then press Done."
+msgstr "Houd een controller vast en druk met het gele bolletje echte toetsen in, één per keer, vlak bij de voorrand.\nBegin helemaal links, dan helemaal rechts, dan een paar in het midden. Druk daarna op Klaar."
+
+msgid "Right stick: left/right and forwards/backwards.\nLeft stick: up/down and rotate.\nLine the keyboard up with the real keys and press Done."
+msgstr "Rechter stick: naar links/rechts en naar voren/achteren.\nLinker stick: omhoog/omlaag en draaien.\nLeg het klavier precies over de echte toetsen en druk op Klaar."
+
+msgid "thin"
+msgstr "dun"
+
+msgid "faint"
+msgstr "zwak"
+
+msgid "solid"
+msgstr "vol"
+
+msgid "Not calibrated yet"
+msgstr "Nog niet gekalibreerd"
+
+msgid "Calibration restored"
+msgstr "Kalibratie hersteld"
+
+msgid "Put .mid files in ~/.local/share/KeySight/songs"
+msgstr "Zet .mid-bestanden in ~/.local/share/KeySight/songs"
+
+msgid "Keys: %s"
+msgstr "Toetsen: %s"
+
+msgid "hit"
+msgstr "raak"
+
+msgid "wait mode"
+msgstr "wachtmodus"
+
+msgid "play along"
+msgstr "meespelen"
+
+msgid "both hands"
+msgstr "beide handen"
+
+msgid "left hand"
+msgstr "linkerhand"
+
+msgid "right hand"
+msgstr "rechterhand"
+
+msgid "Hardest passage: %s"
+msgstr "Lastigste stuk: %s"
+
+msgid "%d %s measured"
+msgstr "%d %s gemeten"
+
+msgid "point"
+msgstr "punt"
+
+msgid "points"
+msgstr "punten"
+
+msgid "  -  fits"
+msgstr "  -  klopt"
+
+msgid "  ·  with pedal"
+msgstr "  ·  met pedaal"
+
+msgid "%s  ·  %d notes  ·  left %d / right %d"
+msgstr "%s  ·  %d noten  ·  links %d / rechts %d"
+
+msgid "Can't read: %s"
+msgstr "Kan niet lezen: %s"
+
+msgid "%d Hz (restart)"
+msgstr "%d Hz (na herstart)"
+
+msgid "Choose 72, 90 or 120 Hz. If the headset doesn't offer it right away, it applies after restarting KeySight."
+msgstr "Kies 72, 90 of 120 Hz. Als de headset het niet meteen aanbiedt, geldt het na een herstart van KeySight."
+
+msgid "No controller seen. Hold a controller (light on) and press again."
+msgstr "Geen controller gezien. Houd een controller vast (lampje aan) en druk opnieuw."
+
+msgid "Calibrated with %d points: width %.1f cm (standard %.1f), fit %.1f mm."
+msgstr "Gekalibreerd met %d punten: breedte %.1f cm (standaard %.1f), passing %.1f mm."
+
+msgid "Not good enough yet: %s"
+msgstr "Nog niet goed genoeg: %s"
+
+msgid "press a few more keys."
+msgstr "druk nog een paar toetsen."
+
+msgid "Offset %+.1f cm sideways, %+.1f cm depth, %+.1f cm height, %+.1f degrees"
+msgstr "Verschuiving %+.1f cm opzij, %+.1f cm diepte, %+.1f cm hoogte, %+.1f graden"
+
+msgid "Waiting for you: %s"
+msgstr "Wacht op jou: %s"
+
+msgid "Play the first note to begin"
+msgstr "Speel de eerste noot om te beginnen"
+
+msgid "Paused: middle pedal or Resume"
+msgstr "Gepauzeerd: middelste pedaal of Verder"
+
+msgid "%s / %s  ·  tempo %d%%  ·  %s  ·  %s"
+msgstr "%s / %s  ·  tempo %d%%  ·  %s  ·  %s"
+
+msgid "%s  ·  %s  ·  tempo %d%%  ·  %s"
+msgstr "%s  ·  %s  ·  tempo %d%%  ·  %s"
+
+msgid "wait"
+msgstr "wachten"
+
+msgid "Passthrough active: %s"
+msgstr "Passthrough actief: %s"
+
+msgid "MIDI inputs (Godot): %s"
+msgstr "MIDI-ingangen (Godot): %s"
+
+msgid "none"
+msgstr "geen"
+
+msgid "Songs: %d   Calibration: %s"
+msgstr "Liedjes: %d   Kalibratie: %s"
+
+msgid "Refresh rate: %.0f Hz, available to apps: %s"
+msgstr "Verversing: %.0f Hz, beschikbaar voor apps: %s"
+
+msgid "3 points, fit 2.1 mm, width 121.7 cm. A few more keys spread out will be more accurate."
+msgstr "3 punten, passing 2,1 mm, breedte 121,7 cm. Nog een paar toetsen verspreid is nauwkeuriger."
+
+msgid "Missed: %s"
+msgstr "Gemist: %s"
+
+msgid "Wrong: %s"
+msgstr "Fout: %s"
+
+msgid " (meant %s)"
+msgstr " (bedoeld %s)"
+
+msgid "Perfect"
+msgstr "Perfect"
+
+msgid "Hit, %d ms early"
+msgstr "Raak, %d ms te vroeg"
+
+msgid "Hit, %d ms late"
+msgstr "Raak, %d ms te laat"
+
+msgid "Hit"
+msgstr "Raak"
+
+msgid "REPORT  %s"
+msgstr "RAPPORT  %s"
+
+msgid "%s  |  tempo %d%%  |  %s  |  hand: %s"
+msgstr "%s  |  tempo %d%%  |  %s  |  hand: %s"
+
+msgid "left"
+msgstr "links"
+
+msgid "right"
+msgstr "rechts"
+
+msgid "both"
+msgstr "beide"
+
+msgid "No notes played yet."
+msgstr "Nog geen noten gespeeld."
+
+msgid "Notes hit: %d of %d (%.0f%%)   missed: %d   wrong keys: %d"
+msgstr "Noten raak: %d van %d (%.0f%%)   gemist: %d   verkeerde toetsen: %d"
+
+msgid "Accuracy (hits / all key presses): %.0f%%   longest streak: %d"
+msgstr "Nauwkeurigheid (raak / alle aanslagen): %.0f%%   langste reeks: %d"
+
+msgid "left hand %.0f%%"
+msgstr "linkerhand %.0f%%"
+
+msgid "right hand %.0f%%"
+msgstr "rechterhand %.0f%%"
+
+msgid "white keys %.0f%%"
+msgstr "witte toetsen %.0f%%"
+
+msgid "black keys %.0f%%"
+msgstr "zwarte toetsen %.0f%%"
+
+msgid "Your %s is weaker (%.0f%% against %.0f%%). Practise that hand on its own with the Hands option, in wait mode."
+msgstr "De %s gaat minder goed (%.0f%% tegen %.0f%%). Oefen die hand apart met de knop Hand, in wachtmodus."
+
+msgid "Black keys (sharps and flats) go less well than white ones. Check the key signature before you start."
+msgstr "Zwarte toetsen (kruizen en mollen) gaan minder goed dan witte. Kijk vooraf welke voortekens het stuk heeft."
+
+msgid "%s instead of %s"
+msgstr "%s in plaats van %s"
+
+msgid "You often play %s. Practise that spot slowly."
+msgstr "Je speelt vaak %s. Oefen die plek langzaam."
+
+msgid "Many wrong keys (%d). Turn on wait mode and lower the tempo; speed comes later."
+msgstr "Veel verkeerde toetsen (%d). Zet de wachtmodus aan en verlaag het tempo; snelheid komt later."
+
+msgid "Timing: average %+d ms (%s), spread %d ms, %.0f%% within %d ms"
+msgstr "Timing: gemiddeld %+d ms (%s), spreiding %d ms, %.0f%% binnen %d ms"
+
+msgid "late"
+msgstr "te laat"
+
+msgid "early"
+msgstr "te vroeg"
+
+msgid "%+d ms on average, spread %d ms"
+msgstr "%+d ms gemiddeld, spreiding %d ms"
+
+msgid "You play %d ms late on average. Look a little further ahead at the falling notes."
+msgstr "Je speelt gemiddeld %d ms te laat. Kijk iets verder vooruit naar de vallende noten."
+
+msgid "You play %d ms early on average. Wait until the bar really touches the key."
+msgstr "Je speelt gemiddeld %d ms te vroeg. Wacht tot de balk de toets echt raakt."
+
+msgid "Your timing is uneven (spread %d ms). Try a lower tempo."
+msgstr "Je timing is onregelmatig (spreiding %d ms). Probeer een lager tempo."
+
+msgid "Long notes held: %.0f%% of their length on average (%d notes)"
+msgstr "Lange noten aangehouden: gemiddeld %.0f%% van de lengte (%d noten)"
+
+msgid "You release long notes too early (%.0f%% of their length on average). Hold them until the bar is gone."
+msgstr "Lange noten laat je te vroeg los (gemiddeld %.0f%% van de lengte). Houd ze aan tot de balk weg is."
+
+msgid "Velocity: average %d (%d in the file)"
+msgstr "Aanslag: gemiddeld %d (in het bestand %d)"
+
+msgid "Following the dynamics (loud/soft correlation with the file): %.2f"
+msgstr "Dynamiek volgen (correlatie hard/zacht met het bestand): %.2f"
+
+msgid "You don't follow the dynamics much yet: play the pale bars softer and the bright ones louder."
+msgstr "Je volgt de dynamiek nog weinig: speel de lichte balken zachter en de felle harder."
+
+msgid "You play much louder than the piece indicates."
+msgstr "Je speelt flink harder dan het stuk aangeeft."
+
+msgid "You play much softer than the piece indicates."
+msgstr "Je speelt flink zachter dan het stuk aangeeft."
+
+msgid "Pedal: %d of %d changes on time (within 0.5 s)"
+msgstr "Pedaal: %d van %d wissels op tijd (binnen 0,5 s)"
+
+msgid "The pedal changes %d times in this piece; you made %d on time. Lift the pedal when a new chord starts."
+msgstr "Het pedaal wisselt in dit stuk %d keer; jij deed er %d op tijd. Til het pedaal op als een nieuw akkoord begint."
+
+msgid "Pedal: used %d times; the file has no pedal markings"
+msgstr "Pedaal: %d keer gebruikt; het bestand geeft geen pedaal aan"
+
+msgid "This file has no pedal markings, but you used it a lot. Try it without for a clearer sound."
+msgstr "Dit bestand geeft geen pedaal aan, maar je gebruikte het vaak. Probeer het eens zonder voor een helderder geluid."
+
+msgid "Practise separately: %s. Rewind with the -5 s button."
+msgstr "Oefen apart: %s. Spoel terug met de knop -5 s."
+
+msgid "Excellent! Turn off wait mode and play along in tempo."
+msgstr "Uitstekend! Zet de wachtmodus uit en speel mee in tempo."
+
+msgid "Excellent! Raise the tempo one step."
+msgstr "Uitstekend! Verhoog het tempo een stap."
+
+msgid "Excellent playing at full tempo!"
+msgstr "Uitstekend gespeeld op vol tempo!"
+
+msgid "Good work. Play it again and see if your streak gets longer."
+msgstr "Goed bezig. Speel het nog eens en kijk of je reeks langer wordt."
+
+msgid "By part: %s"
+msgstr "Per onderdeel: %s"
+
+msgid "Most often confused: %s"
+msgstr "Meest verwisseld: %s"
+
+msgid "Hardest passages: %s"
+msgstr "Moeilijkste stukjes: %s"
+
+msgid "TIPS"
+msgstr "TIPS"
+
+msgid "Two keys at once: both points ignored. Press one key at a time."
+msgstr "Twee toetsen tegelijk: beide punten genegeerd. Druk één toets per keer."
+
+msgid "Point %s is %.0f cm off from where it was expected and was ignored."
+msgstr "Punt %s ligt %.0f cm naast de verwachting en is genegeerd."
+
+msgid "Press a white key at the far left with the yellow dot, close to the front edge."
+msgstr "Druk met het gele bolletje op een witte toets helemaal links, vlak bij de voorrand."
+
+msgid "%d point(s). %s"
+msgstr "%d punt(en). %s"
+
+msgid "Press another key, far from the last one."
+msgstr "Druk nog een toets, ver van de vorige."
+
+msgid "%d points, fit %.1f mm, width %.1f cm (scale %.3f). A few more keys spread out will be more accurate; trigger = done."
+msgstr "%d punten, passing %.1f mm, breedte %.1f cm (schaal %.3f). Nog een paar toetsen verspreid is nauwkeuriger; trekker = klaar."
+
+msgid "Points are too close together (%.0f cm). Also press a key far over on the other side."
+msgstr "Punten liggen te dicht bij elkaar (%.0f cm). Druk ook een toets ver aan de andere kant."
+
+msgid "The width is off (scale %.2f). Press exactly with the yellow dot, one key at a time."
+msgstr "Breedte klopt niet (schaal %.2f). Druk precies met het gele bolletje, één toets per keer."
+
+msgid "Points don't fit one line well (%.0f mm). Press a few more keys."
+msgstr "Punten passen slecht op één lijn (%.0f mm). Druk nog wat toetsen."
+
+msgid "Can't determine the direction."
+msgstr "Kan geen richting bepalen."
+
+msgid "cannot read the file"
+msgstr "kan bestand niet lezen"
+
+msgid "not a MIDI file (MThd missing)"
+msgstr "geen MIDI-bestand (MThd ontbreekt)"
+
+msgid "no notes found"
+msgstr "geen noten gevonden"
+
+msgid "MIDI format %d is not supported"
+msgstr "MIDI-format %d wordt niet ondersteund"
+
+msgid "Audio driver: %s (ALSA MIDI needs ALSA or PulseAudio)"
+msgstr "Geluidsdriver: %s (ALSA-MIDI vereist ALSA of PulseAudio)"
+
+msgid "OpenXR: interface not found"
+msgstr "OpenXR: interface niet gevonden"
+
+msgid "OpenXR initialised: %s"
+msgstr "OpenXR geinitialiseerd: %s"
+
+msgid "ALPHA_BLEND (passthrough) available: %s"
+msgstr "ALPHA_BLEND (passthrough) beschikbaar: %s"
+
+msgid "Refresh rate: %.0f Hz (available: %s)"
+msgstr "Refresh rate: %.0f Hz (beschikbaar: %s)"
+
+msgid "Hand tracking supported: %s"
+msgstr "Hand tracking ondersteund: %s"
+
+# Name of the key between A and C: "H" in German, Polish, Czech and the Nordic languages; otherwise "B".
+msgid "B"
+msgstr "B"
+
+# The name of this language, in the language itself.
+msgid "English"
+msgstr "Nederlands"

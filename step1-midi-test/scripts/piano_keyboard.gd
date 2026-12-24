@@ -1,17 +1,17 @@
 class_name PianoKeyboard
 extends Node3D
-## Virtueel 88-toetsenklavier op ware grootte (A0 = MIDI 21 t/m C8 = MIDI 108).
+## Virtual 88-key keyboard at real size (A0 = MIDI 21 to C8 = MIDI 108).
 ##
-## Lokale assen: +X loopt van laag naar hoog, -Z wijst van de voorrand van de
-## toetsen naar achteren (weg van de speler), +Y is omhoog.
-## Oorsprong = voorrand van de toetsen, midden tussen de linkerrand van A0 en
-## de rechterrand van C8. Zo kan een kalibratie met twee punten (linker- en
-## rechtervoorhoek) het klavier exact plaatsen.
+## Local axes: +X runs from low to high, -Z points from the front edge of the
+## keys to the back (away from the player), +Y is up.
+## Origin = front edge of the keys, halfway between the left edge of A0 and
+## the right edge of C8. That way a two-point calibration (front left and
+## front right corner) can place the keyboard exactly.
 
 const LOWEST_NOTE := 21
 const HIGHEST_NOTE := 108
 
-# Standaardmaten van een akoestisch/digitaal klavier, in meter.
+# Standard dimensions of an acoustic/digital keyboard, in metres.
 const WHITE_WIDTH := 0.0235
 const WHITE_LENGTH := 0.150
 const WHITE_HEIGHT := 0.012
@@ -20,9 +20,9 @@ const BLACK_LENGTH := 0.095
 const BLACK_HEIGHT := 0.010
 const KEY_GAP := 0.0008
 
-## Verschuiving van elke zwarte toets t.o.v. de naad tussen de twee witte
-## toetsen waar hij tussen ligt (in meter). Op een echte piano staan C#/D# en
-## F#/G#/A# niet precies op de naden maar zijn ze iets naar buiten geschoven.
+## Offset of each black key from the seam between the two white
+## keys it sits between (in metres). On a real piano C#/D# and
+## F#/G#/A# are not exactly on the seams but shifted slightly outwards.
 const BLACK_SHIFT := {1: -0.0020, 3: 0.0020, 6: -0.0028, 8: 0.0, 10: 0.0028}
 
 const COLOR_WHITE := Color(0.95, 0.95, 0.95, 0.45)
@@ -30,9 +30,9 @@ const COLOR_BLACK := Color(0.25, 0.25, 0.30, 0.85)
 const COLOR_HIT_LOW := Color(0.2, 0.6, 1.0, 0.9)
 const COLOR_HIT_HIGH := Color(1.0, 0.35, 0.15, 0.95)
 
-var _keys := {}            # midi-noot -> MeshInstance3D
-var _materials := {}       # midi-noot -> StandardMaterial3D
-var _base_y := {}          # midi-noot -> rust-hoogte
+var _keys := {}            # MIDI note -> MeshInstance3D
+var _materials := {}       # MIDI note -> StandardMaterial3D
+var _base_y := {}          # MIDI note -> rest height
 var total_width := 0.0
 
 
@@ -44,7 +44,7 @@ static func is_black(note: int) -> bool:
 	return (note % 12) in [1, 3, 6, 8, 10]
 
 
-## X-positie van het midden van een toets, gemeten vanaf de linkerrand van A0.
+## X position of the centre of a key, measured from the left edge of A0.
 static func key_center_x(note: int) -> float:
 	var whites_before := 0
 	for n in range(LOWEST_NOTE, note):
@@ -52,7 +52,7 @@ static func key_center_x(note: int) -> float:
 			whites_before += 1
 	if not is_black(note):
 		return (whites_before + 0.5) * WHITE_WIDTH
-	# Zwarte toets: naad tussen vorige witte en volgende witte + kleine shift.
+	# Black key: seam between the previous and next white key + small shift.
 	return whites_before * WHITE_WIDTH + BLACK_SHIFT[note % 12]
 
 
@@ -96,7 +96,7 @@ func _build() -> void:
 		_base_y[note] = y
 
 
-## Licht een toets op; kleur loopt van blauw (zacht) naar oranje (hard).
+## Lights up a key; the colour runs from blue (soft) to orange (hard).
 func set_key(note: int, pressed: bool, velocity: int = 64) -> void:
 	if not _keys.has(note):
 		return
@@ -116,17 +116,17 @@ func release_all() -> void:
 		set_key(note, false)
 
 
-## Plaatst het klavier zodat de linkervoorhoek van A0 op `left` ligt en de
-## rechtervoorhoek van C8 op `right`. `up` is de wereld-verticaal.
-## Geeft de gemeten breedte terug (ter controle t.o.v. total_width).
+## Places the keyboard so that the front left corner of A0 is at `left` and the
+## front right corner of C8 at `right`. `up` is the world vertical.
+## Returns the measured width (to check against total_width).
 func place_by_corners(left: Vector3, right: Vector3, up: Vector3 = Vector3.UP) -> float:
 	var x_axis := right - left
-	x_axis -= up * x_axis.dot(up)   # horizontaal houden
+	x_axis -= up * x_axis.dot(up)   # keep horizontal
 	var measured := x_axis.length()
 	if measured < 0.1:
 		return measured
 	x_axis = x_axis.normalized()
-	var z_axis := x_axis.cross(up).normalized()   # wijst naar de speler toe
+	var z_axis := x_axis.cross(up).normalized()   # points towards the player
 	var y_axis := z_axis.cross(x_axis).normalized()
 	var mid := (left + right) / 2.0
 	global_transform = Transform3D(Basis(x_axis, y_axis, z_axis), mid)

@@ -1,22 +1,22 @@
 extends Node3D
-## Piano VR, stap 1: MIDI-test.
+## Piano VR, step 1: MIDI test.
 ##
-## Toont een virtueel 88-toetsenklavier dat oplicht bij elke aanslag op de
-## Clavinova, een live MIDI-log, pedaalstanden en een diagnosepaneel
-## (OpenXR, passthrough, ALSA, USB). Werkt op de Steam Frame (OpenXR) en
-## valt terug op een gewoon venster op een pc, zodat je ook daar kunt testen.
+## Shows a virtual 88-key keyboard that lights up on every key press on the
+## Clavinova, a live MIDI log, pedal positions and a diagnostics panel
+## (OpenXR, passthrough, ALSA, USB). Runs on the Steam Frame (OpenXR) and
+## falls back to a normal window on a PC, so you can test there too.
 ##
-## Bediening (headset)
-##   Rechter trekker   : klavier kalibreren, 1e keer linkervoorhoek A0,
-##                       2e keer rechtervoorhoek C8
-##   A / X             : passthrough aan/uit
-##   B / Y             : MIDI opnieuw scannen
-##   Linker trekker    : statistieken resetten + diagnose opslaan
-## Bediening (pc)
-##   R = MIDI scannen, P = passthrough, C = statistieken resetten, S = opslaan
+## Controls (headset)
+##   Right trigger     : calibrate the keyboard, 1st time front left corner of A0,
+##                       2nd time front right corner of C8
+##   A / X             : passthrough on/off
+##   B / Y             : rescan MIDI
+##   Left trigger      : reset statistics + save diagnostics
+## Controls (PC)
+##   R = scan MIDI, P = passthrough, C = reset statistics, S = save
 
 const LOG_LINES := 14
-const DIAG_FILE := "user://piano_vr_diagnose.txt"
+const DIAG_FILE := "user://piano_vr_diagnostics.txt"
 
 var xr: XRInterface
 var xr_active := false
@@ -38,7 +38,7 @@ var _log := PackedStringArray()
 var _diag_text := ""
 var _calib_left := Vector3.ZERO
 var _calib_step := 0
-var _calib_msg := "Niet gekalibreerd (rechter trekker op linkervoorhoek van A0)"
+var _calib_msg := "Not calibrated (right trigger on the front left corner of A0)"
 var _placed := false
 var _start_msec := 0
 
@@ -68,10 +68,10 @@ func _setup_xr() -> void:
 		xr_active = true
 		get_viewport().use_xr = true
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-		# Standaard passthrough aan als de runtime het aanbiedt.
+		# Passthrough on by default if the runtime offers it.
 		_set_passthrough(true)
 	else:
-		print("[PianoVR] Geen OpenXR, desktopmodus.")
+		print("[PianoVR] No OpenXR, desktop mode.")
 
 
 func _set_passthrough(on: bool) -> void:
@@ -125,13 +125,13 @@ func _build_scene() -> void:
 	keyboard.name = "PianoKeyboard"
 	add_child(keyboard)
 
-	# Panelen hangen aan het klavier, zodat ze mee verhuizen bij kalibratie.
+	# Panels hang from the keyboard, so they move along when calibrating.
 	status_label = _make_label(Vector3(-0.60, 0.50, -0.32), 24)
 	log_label = _make_label(Vector3(-0.60, 0.30, -0.30), 20)
 	diag_label = _make_label(Vector3(0.14, 0.50, -0.32), 16)
 
 	if not xr_active:
-		# Desktop: vaste camera die op het klavier kijkt.
+		# Desktop: fixed camera looking at the keyboard.
 		keyboard.position = Vector3(0, 0.75, -0.55)
 		camera.position = Vector3(0, 1.30, 0.05)
 		camera.look_at(Vector3(0, 0.88, -0.75))
@@ -140,7 +140,7 @@ func _build_scene() -> void:
 
 
 func _add_pointer(ctrl: XRController3D) -> void:
-	# Klein bolletje op het punt dat bij kalibratie telt.
+	# Small ball at the point that counts for calibration.
 	var s := SphereMesh.new()
 	s.radius = 0.006
 	s.height = 0.012
@@ -169,7 +169,7 @@ func _make_label(pos: Vector3, size: int) -> Label3D:
 	return l
 
 
-## Zet het klavier ongeveer 45 cm voor en 45 cm onder het hoofd.
+## Puts the keyboard about 45 cm in front of and 45 cm below the head.
 func _place_in_front_of_head() -> void:
 	var head := camera.global_transform
 	var fwd := -head.basis.z
@@ -220,21 +220,21 @@ func _calibrate_point(p: Vector3) -> void:
 	if _calib_step == 0:
 		_calib_left = p
 		_calib_step = 1
-		_calib_msg = "Punt 1 OK. Nu rechter trekker op rechtervoorhoek van C8."
+		_calib_msg = "Point 1 OK. Now right trigger on the front right corner of C8."
 	else:
 		var measured := keyboard.place_by_corners(_calib_left, p)
 		_calib_step = 0
 		_placed = true
 		var nominal := keyboard.total_width
-		_calib_msg = "Gekalibreerd: gemeten %.1f cm, nominaal %.1f cm (afwijking %+.1f cm)" % [
+		_calib_msg = "Calibrated: measured %.1f cm, nominal %.1f cm (difference %+.1f cm)" % [
 			measured * 100.0, nominal * 100.0, (measured - nominal) * 100.0]
-		_on_raw_event("[kalibratie] " + _calib_msg)
+		_on_raw_event("[calibration] " + _calib_msg)
 
 
 # ---------------------------------------------------------------- demo
 
-## Speelt nep-MIDI af (start met: -- --demo) om de app zonder piano te
-## controleren. De events gaan via dezelfde Input-weg als echte MIDI.
+## Plays fake MIDI (start with: -- --demo) to check the app without a
+## piano. The events take the same Input path as real MIDI.
 func _start_demo() -> void:
 	var t := Timer.new()
 	t.wait_time = 0.25
@@ -274,7 +274,7 @@ func _on_raw_event(text: String) -> void:
 	_log.append(line)
 	while _log.size() > LOG_LINES:
 		_log.remove_at(0)
-	log_label.text = "MIDI-log\n" + "\n".join(_log)
+	log_label.text = "MIDI log\n" + "\n".join(_log)
 
 
 func _process(_delta: float) -> void:
@@ -284,23 +284,23 @@ func _process(_delta: float) -> void:
 
 
 func _update_status() -> void:
-	var dev_txt := "GEEN MIDI-apparaat (zoekt elke 3 s)" if midi.devices.is_empty() else ", ".join(midi.devices)
+	var dev_txt := "NO MIDI device (searching every 3 s)" if midi.devices.is_empty() else ", ".join(midi.devices)
 	var held_names := PackedStringArray()
 	for n in midi.held.keys():
 		held_names.append(MidiMonitor.note_name(n))
 	var since := "-"
 	if midi.last_event_msec > 0:
-		since = "%.1f s geleden" % ((Time.get_ticks_msec() - midi.last_event_msec) / 1000.0)
+		since = "%.1f s ago" % ((Time.get_ticks_msec() - midi.last_event_msec) / 1000.0)
 	var vel := "-" if midi.velocity_max < 0 else "%d..%d" % [midi.velocity_min, midi.velocity_max]
 	status_label.text = "\n".join(PackedStringArray([
 		"MIDI: " + dev_txt,
-		"Aanslagen %d  |  Losgelaten %d  |  Ingedrukt nu %d  |  Max tegelijk %d" % [
+		"Key presses %d  |  Released %d  |  Held now %d  |  Max at once %d" % [
 			midi.total_note_ons, midi.total_note_offs, midi.held.size(), midi.max_polyphony],
-		"Velocity %s  |  Wees-note-offs %d  |  Laatste event %s" % [vel, midi.orphan_note_offs, since],
-		"Pedalen: sustain %s  sostenuto %s  soft %s" % [
+		"Velocity %s  |  Orphan note-offs %d  |  Last event %s" % [vel, midi.orphan_note_offs, since],
+		"Pedals: sustain %s  sostenuto %s  soft %s" % [
 			_bar(midi.sustain), _bar(midi.sostenuto), _bar(midi.soft)],
-		"Nu: " + (" ".join(held_names) if held_names.size() > 0 else "-"),
-		"Passthrough: %s  |  %s" % ["AAN" if passthrough_on else "uit", _calib_msg],
+		"Now: " + (" ".join(held_names) if held_names.size() > 0 else "-"),
+		"Passthrough: %s  |  %s" % ["ON" if passthrough_on else "off", _calib_msg],
 	]))
 
 
@@ -310,13 +310,13 @@ static func _bar(v: int) -> String:
 
 
 func _refresh_diagnostics() -> void:
-	var lines := PackedStringArray(["DIAGNOSE"])
+	var lines := PackedStringArray(["DIAGNOSTICS"])
 	lines.append_array(Diagnostics.platform_lines())
 	lines.append("")
 	lines.append_array(Diagnostics.xr_lines(xr))
-	lines.append("Passthrough actief: %s" % passthrough_on)
+	lines.append("Passthrough active: %s" % passthrough_on)
 	lines.append("")
-	lines.append("MIDI-ingangen (Godot): %s" % (", ".join(midi.devices) if midi and not midi.devices.is_empty() else "geen"))
+	lines.append("MIDI inputs (Godot): %s" % (", ".join(midi.devices) if midi and not midi.devices.is_empty() else "none"))
 	lines.append_array(Diagnostics.alsa_lines())
 	lines.append("")
 	lines.append_array(Diagnostics.usb_lines())
@@ -328,10 +328,10 @@ func _save_diagnostics() -> void:
 	_refresh_diagnostics()
 	var report := _diag_text + "\n\nSTATUS\n" + status_label.text + "\n\nLOG\n" + "\n".join(_log) + "\n"
 	print(report)
-	var targets := [DIAG_FILE, OS.get_executable_path().get_base_dir().path_join("piano_vr_diagnose.txt")]
+	var targets := [DIAG_FILE, OS.get_executable_path().get_base_dir().path_join("piano_vr_diagnostics.txt")]
 	for path in targets:
 		var f := FileAccess.open(path, FileAccess.WRITE)
 		if f:
 			f.store_string(report)
 			f.close()
-			print("[PianoVR] Diagnose opgeslagen: ", ProjectSettings.globalize_path(path))
+			print("[PianoVR] Diagnostics saved: ", ProjectSettings.globalize_path(path))

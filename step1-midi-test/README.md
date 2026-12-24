@@ -1,42 +1,42 @@
-# Piano VR: stap 1, MIDI-test
+# Piano VR: step 1, MIDI test
 
-Minimale Godot 4.6-app voor de Steam Frame (native Linux ARM64, OpenXR). Hij toont:
+Minimal Godot 4.6 app for the Steam Frame (native Linux ARM64, OpenXR). It shows:
 
-- een virtueel 88-toetsenklavier op ware grootte dat oplicht bij elke aanslag (kleur = aanslagsterkte);
-- een live MIDI-log, tellers (aanslagen, losgelaten, polyfonie, "wees"-note-offs) en pedaalstanden;
-- een diagnosepaneel: platform, geluidsdriver, OpenXR en blend modes (passthrough), ALSA-kaarten,
-  `/dev/snd` en USB-apparaten (Yamaha en full-speed worden gemarkeerd);
-- passthrough (alpha blend) als de runtime dat aanbiedt;
-- een kalibratie met twee punten (controller op A0 en op C8) die het virtuele klavier op de echte piano legt.
+- a virtual 88-key keyboard at real size that lights up on every key press (colour = velocity);
+- a live MIDI log, counters (key presses, releases, polyphony, orphan note-offs) and pedal positions;
+- a diagnostics panel: platform, audio driver, OpenXR and blend modes (passthrough), ALSA cards,
+  `/dev/snd` and USB devices (Yamaha and full-speed are marked);
+- passthrough (alpha blend) if the runtime offers it;
+- a two-point calibration (controller on A0 and on C8) that puts the virtual keyboard on the real piano.
 
-Zonder headset start de app in een gewoon venster, handig om op de pc te testen.
-Met `-- --demo` speelt hij nep-MIDI af.
+Without a headset the app starts in a normal window, handy for testing on a PC.
+With `-- --demo` it plays fake MIDI.
 
-Zie [TESTPLAN.md](TESTPLAN.md) voor de test op de headset.
+See [TESTPLAN.md](TESTPLAN.md) for the test on the headset.
 
-## Structuur
+## Structure
 
-| Bestand | Rol |
+| File | Role |
 |---|---|
-| `scripts/main.gd` | XR-opstart, passthrough, scene, bediening, panelen, kalibratie, demo |
-| `scripts/midi_monitor.gd` | MIDI openen/herscannen, events naar signalen, statistieken |
-| `scripts/piano_keyboard.gd` | 88-toetsen-geometrie op ware maat + plaatsen via twee hoekpunten (herbruikbaar in stap 2-3) |
-| `scripts/diagnostics.gd` | Systeeminfo via `/proc` en `/sys` (geen externe tools nodig in de runtime-container) |
-| `export_presets.cfg` | `Steam Frame Arm64` (Linux arm64) en een pc-preset |
+| `scripts/main.gd` | XR startup, passthrough, scene, controls, panels, calibration, demo |
+| `scripts/midi_monitor.gd` | Opening/rescanning MIDI, events to signals, statistics |
+| `scripts/piano_keyboard.gd` | 88-key geometry at real size + placing by two corner points (reusable in steps 2-3) |
+| `scripts/diagnostics.gd` | System information from `/proc` and `/sys` (no external tools needed in the runtime container) |
+| `export_presets.cfg` | `Steam Frame Arm64` (Linux arm64) and a PC preset |
 
-## Bekende valkuilen (geverifieerd)
+## Known pitfalls (verified)
 
-- **Godot ALSA-MIDI heeft een echte geluidsdriver nodig.** Godot 4.6 laadt `libasound` alleen mee met de
-  ALSA- of PulseAudio-geluidsdriver. Met de Dummy-driver crasht `OS.open_midi_inputs()` (gereproduceerd
-  in headless-modus). De app controleert dit en schakelt MIDI dan uit met een melding.
-- **Geen automatische hotplug.** Godot scant MIDI-apparaten alleen bij `open_midi_inputs()`. De app
-  herscant elke 3 s zolang er niets gevonden is; daarna met B/Y.
-- **Note-off als "note-on met velocity 0"** wordt correct als loslaten behandeld.
+- **Godot's ALSA MIDI needs a real audio driver.** Godot 4.6 only loads `libasound` with the
+  ALSA or PulseAudio audio driver. With the Dummy driver `OS.open_midi_inputs()` crashes (reproduced
+  in headless mode). The app checks this and then disables MIDI with a message.
+- **No automatic hotplug.** Godot only scans MIDI devices in `open_midi_inputs()`. The app
+  rescans every 3 s while nothing has been found; after that with B/Y.
+- **Note-off as "note-on with velocity 0"** is correctly treated as a release.
 
-Getest met Godot 4.6.2 op Linux x86_64 (headless + Xvfb, met de demo). Nog niet getest op de Frame
-zelf of met de echte piano: dat is precies wat het testplan doet.
+Tested with Godot 4.6.2 on Linux x86_64 (headless + Xvfb, with the demo). Not yet tested on the Frame
+itself or with the real piano: that is exactly what the test plan is for.
 
 ## Credits
 
-De aanpak voor uitlijning (klavier op ware maat, tegels per toets) is bestudeerd in
-[piARno](https://github.com/piARn0/piARnoApp) (MIT). De code hier is nieuw geschreven.
+The approach to alignment (keyboard at real size, tiles per key) was studied in
+[piARno](https://github.com/piARn0/piARnoApp) (MIT). The code here is newly written.

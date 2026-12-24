@@ -1,15 +1,15 @@
 class_name PracticeSession
 extends RefCounted
-## Oefenlogica, los van het tekenen: liedklok, wachtmodus, raak/fout/gemist,
-## timing, aanslag, loslaten, pedaal en het feedbackrapport.
+## Practice logic, separate from drawing: song clock, wait mode, hit/wrong/missed,
+## timing, velocity, release, pedal and the feedback report.
 
 signal finished(report: String)
 
-const TOL_REAL := 0.20        # s: aanslag telt als raak binnen deze marge (echte tijd)
-const EARLY_WAIT := 0.35      # s: in wachtmodus mag je zoveel te vroeg zijn
-const CHORD_WINDOW := 0.040   # s: noten binnen 40 ms vormen één akkoord
-const LEAD_IN := 2.5          # s liedtijd voor de eerste noot
-const SECTION_LEN := 8.0      # s liedtijd per stukje in het rapport
+const TOL_REAL := 0.20        # s: a key press counts as a hit within this margin (real time)
+const EARLY_WAIT := 0.35      # s: how early you may play in wait mode
+const CHORD_WINDOW := 0.040   # s: notes within 40 ms form one chord
+const LEAD_IN := 2.5          # s of song time before the first note
+const SECTION_LEN := 8.0      # s of song time per section in the report
 const PERFECT_MS := 50.0
 
 
@@ -21,8 +21,8 @@ var wait_mode := true
 var speed := 1.0:
 	set(v):
 		speed = clampf(snappedf(v, 0.05), 0.30, 1.50)
-var practice_hand := -1        # -1 beide, 0 links, 1 rechts
-var waiting := false           # wachtmodus: klok staat stil op een akkoord
+var practice_hand := -1        # -1 both, 0 left, 1 right
+var waiting := false           # wait mode: the clock stands still at a chord
 var done := false
 var max_note_len := 0.0
 
@@ -30,21 +30,22 @@ var groups: Array = []         # [{time, idx: [..]}]
 var _gi := 0
 var _cursor := 0
 
-# Live statistiek
+# Live statistics
 var hits := 0
 var wrong := 0
 var missed := 0
 var streak := 0
 var best_streak := 0
 var last_feedback := ""
-var wrong_events: Array = []   # [t, gespeeld, bedoeld(-1)]
+var last_kind := ""           # "hit", "wrong" or "missed": sets the colour, independent of the language
+var wrong_events: Array = []   # [t, played, intended(-1)]
 var pedal_user: Array = []     # [t, down]
 var _pedal_down := false
-var _active_hits := {}         # pitch -> note-index (voor loslaten)
+var _active_hits := {}         # pitch -> note index (for releases)
 var _session_start_t := 0.0
 var _used_wait := false
 var _started_real_msec := 0
-var summary := {}              # laatste analyse, voor de resultatenkaart
+var summary := {}              # last analysis, for the results card
 
 
 func load_song(s: MidiSong) -> void:
@@ -91,6 +92,7 @@ func restart() -> void:
 	streak = 0
 	best_streak = 0
 	last_feedback = ""
+	last_kind = ""
 	wrong_events.clear()
 	pedal_user.clear()
 	_active_hits.clear()
@@ -131,8 +133,8 @@ func toggle_play() -> void:
 	playing = not playing
 
 
-## Spring `seconds` liedtijd terug (of vooruit) en zet de noten vanaf daar
-## weer open.
+## Jumps `seconds` of song time back (or forward) and reopens the notes
+## from there.
 func seek(seconds: float) -> void:
 	var first: float = (notes[0]["start"] if not notes.is_empty() else 0.0) - LEAD_IN
 	t = clampf(t + seconds, first, song.duration if song else 0.0)
@@ -157,7 +159,7 @@ func _recount() -> void:
 	wrong = wrong_events.size()
 
 
-## Index van de eerste noot die nog zichtbaar kan zijn.
+## Index of the first note that can still be visible.
 func cursor() -> int:
 	while _cursor < notes.size() and notes[_cursor]["start"] < t - max_note_len - 0.5:
 		_cursor += 1
@@ -190,7 +192,8 @@ func update(dt: float) -> void:
 				n["state"] = NoteHighway.MISSED
 				missed += 1
 				streak = 0
-				last_feedback = "Gemist: " + MidiMonitor.note_name(n["pitch"])
+				last_kind = "missed"
+				last_feedback = tr("Missed: %s") % MidiMonitor.note_name(n["pitch"])
 			i += 1
 	t = new_t
 	if t > song.duration + 1.0:
@@ -204,12 +207,12 @@ func _group_complete(gi: int) -> bool:
 	return true
 
 
-## Verwerkt een aanslag. Geeft {kind: "hit"|"wrong"|"other"|"free", dt_ms}.
+## Handles a key press. Returns {kind: "hit"|"wrong"|"other"|"free", dt_ms}.
 func note_on(pitch: int, vel: int) -> Dictionary:
 	if notes.is_empty() or done:
 		return {"kind": "free"}
 	if not playing:
-		# Wachtmodus: de klok start bij de eerste juiste toets.
+		# Wait mode: the clock starts on the first correct key.
 		if wait_mode and _matches_pending(pitch):
 			playing = true
 		else:
@@ -240,7 +243,7 @@ func note_on(pitch: int, vel: int) -> Dictionary:
 	if best < 0:
 		if other:
 			return {"kind": "other"}
-		# Dezelfde toets nog eens aanslaan voor een noot die al raak was: niet als fout tellen.
+		# Same key again for a note that was already hit: don't count it as wrong.
 		var j := cursor()
 		while j < notes.size() and notes[j]["start"] <= t + early:
 			if notes[j]["pitch"] == pitch and notes[j]["state"] == NoteHighway.HIT and notes[j]["start"] >= t - late - 0.5 * speed:
@@ -250,9 +253,10 @@ func note_on(pitch: int, vel: int) -> Dictionary:
 		streak = 0
 		var meant := _nearest_pending_pitch()
 		wrong_events.append([t, pitch, meant])
-		last_feedback = "Fout: %s" % MidiMonitor.note_name(pitch)
+		last_kind = "wrong"
+		last_feedback = tr("Wrong: %s") % MidiMonitor.note_name(pitch)
 		if meant >= 0:
-			last_feedback += " (bedoeld %s)" % MidiMonitor.note_name(meant)
+			last_feedback += tr(" (meant %s)") % MidiMonitor.note_name(meant)
 		return {"kind": "wrong"}
 	var n: Dictionary = notes[best]
 	n["state"] = NoteHighway.HIT
@@ -263,18 +267,19 @@ func note_on(pitch: int, vel: int) -> Dictionary:
 	best_streak = maxi(best_streak, streak)
 	_active_hits[pitch] = best
 	var res := {"kind": "hit", "dt_ms": NAN}
+	last_kind = "hit"
 	if not wait_mode:
 		var dt_ms := (t - float(n["start"])) / speed * 1000.0
 		n["dt"] = dt_ms
 		res["dt_ms"] = dt_ms
 		if absf(dt_ms) <= PERFECT_MS:
-			last_feedback = "Perfect"
+			last_feedback = tr("Perfect")
 		elif dt_ms < 0:
-			last_feedback = "Raak, %d ms te vroeg" % roundi(-dt_ms)
+			last_feedback = tr("Hit, %d ms early") % roundi(-dt_ms)
 		else:
-			last_feedback = "Raak, %d ms te laat" % roundi(dt_ms)
+			last_feedback = tr("Hit, %d ms late") % roundi(dt_ms)
 	else:
-		last_feedback = "Raak"
+		last_feedback = tr("Hit")
 	return res
 
 
@@ -285,7 +290,7 @@ func _matches_pending(pitch: int) -> bool:
 		if n["start"] > t + 60.0:
 			break
 		if n["state"] == NoteHighway.PENDING:
-			# Eerste openstaande akkoord: zit deze toon erin?
+			# First open chord: is this pitch in it?
 			for k in groups[n["group"]]["idx"]:
 				if notes[k]["pitch"] == pitch and notes[k]["state"] == NoteHighway.PENDING:
 					t = maxf(t, float(n["start"]) - EARLY_WAIT * speed)
@@ -349,7 +354,7 @@ func _finish() -> String:
 	return rep
 
 
-# ---------------------------------------------------------------- rapport
+# ---------------------------------------------------------------- report
 
 static func _mmss(sec: float) -> String:
 	sec = maxf(sec, 0.0)
@@ -359,11 +364,11 @@ static func _mmss(sec: float) -> String:
 func build_report() -> String:
 	var L := PackedStringArray()
 	var title := song.title if song else "?"
-	L.append("RAPPORT  %s" % title)
-	L.append("%s  |  tempo %d%%  |  %s  |  hand: %s" % [
+	L.append(tr("REPORT  %s") % title)
+	L.append(tr("%s  |  tempo %d%%  |  %s  |  hand: %s") % [
 		Time.get_datetime_string_from_system(false, true), roundi(speed * 100),
-		"wachtmodus" if _used_wait else "meespelen", ["links", "rechts"][practice_hand] if practice_hand >= 0 else "beide"])
-	# Alleen noten tot waar je gekomen bent.
+		tr("wait mode") if _used_wait else tr("play along"), [tr("left"), tr("right")][practice_hand] if practice_hand >= 0 else tr("both")])
+	# Only notes up to where you got.
 	var reached: Array[Dictionary] = []
 	for n in notes:
 		if n["start"] <= t and n["state"] != NoteHighway.OTHER_HAND:
@@ -373,18 +378,18 @@ func build_report() -> String:
 		"acc": 0.0, "speed": speed, "wait": _used_wait, "hand": practice_hand,
 		"streak": best_streak, "timing": "", "hardest": "", "tips": [], "hands": {}}
 	if total == 0:
-		L.append("Nog geen noten gespeeld.")
+		L.append(tr("No notes played yet."))
 		return "\n".join(L)
 	var acc := 100.0 * hits / total
 	var prec := 100.0 * hits / maxf(1.0, hits + wrong)
 	summary["acc"] = acc
 	L.append("")
-	L.append("Noten raak: %d van %d (%.0f%%)   gemist: %d   verkeerde toetsen: %d" % [hits, total, acc, missed, wrong])
-	L.append("Nauwkeurigheid (raak / alle aanslagen): %.0f%%   langste reeks: %d" % [prec, best_streak])
+	L.append(tr("Notes hit: %d of %d (%.0f%%)   missed: %d   wrong keys: %d") % [hits, total, acc, missed, wrong])
+	L.append(tr("Accuracy (hits / all key presses): %.0f%%   longest streak: %d") % [prec, best_streak])
 
 	var tips := PackedStringArray()
 
-	# Per hand en wit/zwart
+	# Per hand and white/black
 	var by := {"h0": [0, 0], "h1": [0, 0], "w": [0, 0], "b": [0, 0]}
 	for n in reached:
 		var hk := "h%d" % n["hand"]
@@ -397,14 +402,14 @@ func build_report() -> String:
 	var pct := func(a: Array) -> float: return 100.0 * a[0] / maxf(1.0, a[1])
 	var parts := PackedStringArray()
 	if by["h0"][1] > 0:
-		parts.append("linkerhand %.0f%%" % pct.call(by["h0"]))
+		parts.append(tr("left hand %.0f%%") % pct.call(by["h0"]))
 	if by["h1"][1] > 0:
-		parts.append("rechterhand %.0f%%" % pct.call(by["h1"]))
+		parts.append(tr("right hand %.0f%%") % pct.call(by["h1"]))
 	if by["w"][1] > 0:
-		parts.append("witte toetsen %.0f%%" % pct.call(by["w"]))
+		parts.append(tr("white keys %.0f%%") % pct.call(by["w"]))
 	if by["b"][1] > 0:
-		parts.append("zwarte toetsen %.0f%%" % pct.call(by["b"]))
-	L.append("Per onderdeel: " + ", ".join(parts))
+		parts.append(tr("black keys %.0f%%") % pct.call(by["b"]))
+	L.append(tr("By part: %s") % ", ".join(parts))
 	if by["h0"][1] > 0:
 		summary["hands"][0] = pct.call(by["h0"])
 	if by["h1"][1] > 0:
@@ -413,16 +418,16 @@ func build_report() -> String:
 		var dl: float = pct.call(by["h0"])
 		var dr: float = pct.call(by["h1"])
 		if absf(dl - dr) >= 15.0:
-			var weak := "linkerhand" if dl < dr else "rechterhand"
-			tips.append("De %s gaat minder goed (%.0f%% tegen %.0f%%). Oefen die hand apart met de knop Hand, in wachtmodus." % [weak, minf(dl, dr), maxf(dl, dr)])
+			var weak := tr("left hand") if dl < dr else tr("right hand")
+			tips.append(tr("Your %s is weaker (%.0f%% against %.0f%%). Practise that hand on its own with the Hands option, in wait mode.") % [weak, minf(dl, dr), maxf(dl, dr)])
 	if by["b"][1] >= 6 and pct.call(by["b"]) < pct.call(by["w"]) - 15.0:
-		tips.append("Zwarte toetsen (kruizen en mollen) gaan minder goed dan witte. Kijk vooraf welke voortekens het stuk heeft.")
+		tips.append(tr("Black keys (sharps and flats) go less well than white ones. Check the key signature before you start."))
 
-	# Verwisselingen
+	# Mix-ups
 	var conf := {}
 	for w in wrong_events:
 		if w[2] >= 0:
-			var k := "%s in plaats van %s" % [MidiMonitor.note_name(w[1]), MidiMonitor.note_name(w[2])]
+			var k := tr("%s instead of %s") % [MidiMonitor.note_name(w[1]), MidiMonitor.note_name(w[2])]
 			conf[k] = int(conf.get(k, 0)) + 1
 	var conf_keys := conf.keys()
 	conf_keys.sort_custom(func(a, b): return conf[a] > conf[b])
@@ -430,13 +435,13 @@ func build_report() -> String:
 		var top := PackedStringArray()
 		for k in conf_keys.slice(0, 3):
 			top.append("%s (%dx)" % [k, conf[k]])
-		L.append("Meest verwisseld: " + ", ".join(top))
+		L.append(tr("Most often confused: %s") % ", ".join(top))
 		if conf[conf_keys[0]] >= 3:
-			tips.append("Je speelt vaak %s. Oefen die plek langzaam." % conf_keys[0])
+			tips.append(tr("You often play %s. Practise that spot slowly.") % conf_keys[0])
 	if wrong > 0.15 * total:
-		tips.append("Veel verkeerde toetsen (%d). Zet de wachtmodus aan en verlaag het tempo; snelheid komt later." % wrong)
+		tips.append(tr("Many wrong keys (%d). Turn on wait mode and lower the tempo; speed comes later.") % wrong)
 
-	# Timing (alleen bij meespelen)
+	# Timing (play-along only)
 	var dts: Array[float] = []
 	for n in reached:
 		if n.has("dt"):
@@ -453,17 +458,17 @@ func build_report() -> String:
 			if absf(d) <= PERFECT_MS:
 				perfect += 1
 		sd = sqrt(sd / dts.size())
-		L.append("Timing: gemiddeld %+d ms (%s), spreiding %d ms, %.0f%% binnen %d ms" % [
-			roundi(mean), "te laat" if mean > 0 else "te vroeg", roundi(sd), 100.0 * perfect / dts.size(), PERFECT_MS])
-		summary["timing"] = "%+d ms gemiddeld, spreiding %d ms" % [roundi(mean), roundi(sd)]
+		L.append(tr("Timing: average %+d ms (%s), spread %d ms, %.0f%% within %d ms") % [
+			roundi(mean), tr("late") if mean > 0 else tr("early"), roundi(sd), 100.0 * perfect / dts.size(), PERFECT_MS])
+		summary["timing"] = tr("%+d ms on average, spread %d ms") % [roundi(mean), roundi(sd)]
 		if mean > 60:
-			tips.append("Je speelt gemiddeld %d ms te laat. Kijk iets verder vooruit naar de vallende noten." % roundi(mean))
+			tips.append(tr("You play %d ms late on average. Look a little further ahead at the falling notes.") % roundi(mean))
 		elif mean < -60:
-			tips.append("Je speelt gemiddeld %d ms te vroeg. Wacht tot de balk de toets echt raakt." % roundi(-mean))
+			tips.append(tr("You play %d ms early on average. Wait until the bar really touches the key.") % roundi(-mean))
 		if sd > 90:
-			tips.append("Je timing is onregelmatig (spreiding %d ms). Probeer een lager tempo." % roundi(sd))
+			tips.append(tr("Your timing is uneven (spread %d ms). Try a lower tempo.") % roundi(sd))
 
-	# Loslaten van lange noten
+	# Releasing long notes
 	var helds: Array[float] = []
 	for n in reached:
 		if n.has("held"):
@@ -473,11 +478,11 @@ func build_report() -> String:
 		for h in helds:
 			m += h
 		m /= helds.size()
-		L.append("Lange noten aangehouden: gemiddeld %.0f%% van de lengte (%d noten)" % [m * 100.0, helds.size()])
+		L.append(tr("Long notes held: %.0f%% of their length on average (%d notes)") % [m * 100.0, helds.size()])
 		if m < 0.7:
-			tips.append("Lange noten laat je te vroeg los (gemiddeld %.0f%% van de lengte). Houd ze aan tot de balk weg is." % (m * 100.0))
+			tips.append(tr("You release long notes too early (%.0f%% of their length on average). Hold them until the bar is gone.") % (m * 100.0))
 
-	# Aanslag (dynamiek)
+	# Velocity (dynamics)
 	var ev: Array[float] = []
 	var pv: Array[float] = []
 	for n in reached:
@@ -488,18 +493,18 @@ func build_report() -> String:
 		var me := _mean(ev)
 		var mp := _mean(pv)
 		var se := _sd(ev, me)
-		L.append("Aanslag: gemiddeld %d (in het bestand %d)" % [roundi(mp), roundi(me)])
+		L.append(tr("Velocity: average %d (%d in the file)") % [roundi(mp), roundi(me)])
 		if se > 8.0:
 			var r := _corr(ev, pv)
-			L.append("Dynamiek volgen (correlatie hard/zacht met het bestand): %.2f" % r)
+			L.append(tr("Following the dynamics (loud/soft correlation with the file): %.2f") % r)
 			if r < 0.3:
-				tips.append("Je volgt de dynamiek nog weinig: speel de lichte balken zachter en de felle harder.")
+				tips.append(tr("You don't follow the dynamics much yet: play the pale bars softer and the bright ones louder."))
 		if mp - me > 20:
-			tips.append("Je speelt flink harder dan het stuk aangeeft.")
+			tips.append(tr("You play much louder than the piece indicates."))
 		elif me - mp > 20:
-			tips.append("Je speelt flink zachter dan het stuk aangeeft.")
+			tips.append(tr("You play much softer than the piece indicates."))
 
-	# Pedaal
+	# Pedal
 	if song and not _used_wait:
 		var file_pedal: Array = []
 		for p in song.pedal:
@@ -512,14 +517,14 @@ func build_report() -> String:
 					if u[1] == p[1] and absf(u[0] - p[0]) <= 0.5 * speed:
 						ok += 1
 						break
-			L.append("Pedaal: %d van %d wissels op tijd (binnen 0,5 s)" % [ok, file_pedal.size()])
+			L.append(tr("Pedal: %d of %d changes on time (within 0.5 s)") % [ok, file_pedal.size()])
 			if ok < 0.6 * file_pedal.size():
-				tips.append("Het pedaal wisselt in dit stuk %d keer; jij deed er %d op tijd. Til het pedaal op als een nieuw akkoord begint." % [file_pedal.size(), ok])
+				tips.append(tr("The pedal changes %d times in this piece; you made %d on time. Lift the pedal when a new chord starts.") % [file_pedal.size(), ok])
 		elif pedal_user.size() >= 6:
-			L.append("Pedaal: %d keer gebruikt; het bestand geeft geen pedaal aan" % (int(pedal_user.size() / 2.0)))
-			tips.append("Dit bestand geeft geen pedaal aan, maar je gebruikte het vaak. Probeer het eens zonder voor een helderder geluid.")
+			L.append(tr("Pedal: used %d times; the file has no pedal markings") % (int(pedal_user.size() / 2.0)))
+			tips.append(tr("This file has no pedal markings, but you used it a lot. Try it without for a clearer sound."))
 
-	# Moeilijkste stukjes
+	# Hardest passages
 	var sec := {}
 	for n in reached:
 		var s := floori((float(n["start"]) - float(notes[0]["start"])) / SECTION_LEN)
@@ -543,21 +548,21 @@ func build_report() -> String:
 			var from: float = float(notes[0]["start"]) + w[0] * SECTION_LEN
 			hard.append("%s-%s (%.0f%%)" % [_mmss(from), _mmss(from + SECTION_LEN), w[1]])
 	if not hard.is_empty():
-		L.append("Moeilijkste stukjes: " + ", ".join(hard))
+		L.append(tr("Hardest passages: %s") % ", ".join(hard))
 		summary["hardest"] = hard[0]
-		tips.append("Oefen apart: %s. Spoel terug met de knop -5 s." % hard[0])
+		tips.append(tr("Practise separately: %s. Rewind with the -5 s button.") % hard[0])
 
 	if acc >= 95.0 and wrong <= 0.05 * total:
 		if _used_wait:
-			tips.append("Uitstekend! Zet de wachtmodus uit en speel mee in tempo.")
+			tips.append(tr("Excellent! Turn off wait mode and play along in tempo."))
 		elif speed < 1.0:
-			tips.append("Uitstekend! Verhoog het tempo een stap.")
+			tips.append(tr("Excellent! Raise the tempo one step."))
 		else:
-			tips.append("Uitstekend gespeeld op vol tempo!")
+			tips.append(tr("Excellent playing at full tempo!"))
 	L.append("")
-	L.append("TIPS")
+	L.append(tr("TIPS"))
 	if tips.is_empty():
-		tips.append("Goed bezig. Speel het nog eens en kijk of je reeks langer wordt.")
+		tips.append(tr("Good work. Play it again and see if your streak gets longer."))
 	for tip in tips:
 		L.append("- " + tip)
 	summary["tips"] = Array(tips)

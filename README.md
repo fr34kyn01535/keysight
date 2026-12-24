@@ -21,9 +21,9 @@ your real keys.
 - **Sheet music view** (optional): a grand staff on the panel above the keys, where a paper
   score would stand. Note values with stems and flags, clefs, key signature (from the file or
   estimated), time signature and bar lines, a cursor and a page turn per system. Played notes
-  turn green, missed ones red. Choose falling notes, score, or both with *Beeld*
-  (Vallend / Partituur / Beide); with both, the falling notes get shorter so they don't touch
-  the score. The panel's height and tilt can be adjusted under *Bijstellen*. Notation from MIDI
+  turn green, missed ones red. Choose falling notes, score, or both with *View*
+  (Falling / Score / Both); with both, the falling notes get shorter so they don't touch
+  the score. The panel's height and tilt can be adjusted under *Adjust*. Notation from MIDI
   is an approximation: quantised to 16ths, no ties or beams, simplified rests.
 - **Wait mode**: the song pauses at every chord until you've played all of its notes. The clock
   starts on your first correct key.
@@ -41,6 +41,8 @@ your real keys.
 - **Refresh rate** 72 / 90 / 120 Hz (button *Hz*), holding a steady 90 fps with all effects.
 - **Tested**: a self-test (MIDI parsing, calibration maths, scoring, notation, a regression test
   for MIDI dropping out) plus a [hardware checklist](docs/HARDWARE_TEST.md) for the headset.
+- **Three languages**: English, German and Dutch. KeySight follows the system language (English if
+  it has no translation) and you can switch in the menu.
 - **Hands-free controls**: the middle (sostenuto) pedal starts and pauses. In the menu, the
   lowest A and B keys choose the previous or next song.
 
@@ -63,12 +65,12 @@ your real keys.
 ## Build
 
 ```bash
-cd step2-leren
+cd step2-learn
 godot --headless --path . --import
 godot --headless --path . -- --selftest            # MIDI parsing, calibration maths, scoring
 godot --path . -- --demo --song 3 --nowait           # desktop demo that plays by itself
 godot --headless --path . --export-release "Steam Frame Arm64"
-# -> step2-leren/build/frame-arm64/KeySight.arm64 (a single file with the game data inside)
+# -> step2-learn/build/frame-arm64/KeySight.arm64 (a single file with the game data inside)
 ```
 
 ## Install on the headset
@@ -77,10 +79,10 @@ godot --headless --path . --export-release "Steam Frame Arm64"
 2. Copy the binary and make it executable:
    ```bash
    ssh steamos@<headset-ip> "mkdir -p ~/keysight/songs"
-   scp step2-leren/build/frame-arm64/KeySight.arm64 steamos@<headset-ip>:keysight/
+   scp step2-learn/build/frame-arm64/KeySight.arm64 steamos@<headset-ip>:keysight/
    ssh steamos@<headset-ip> "chmod +x ~/keysight/KeySight.arm64"
    ```
-   Optionally copy `step2-leren/tools/keysight.sh` next to it (`chmod +x`) and start that
+   Optionally copy `step2-learn/tools/keysight.sh` next to it (`chmod +x`) and start that
    instead: it writes a log, installs staged updates and applies the *Hz* choice.
 3. Add it (or `keysight.sh`) to Steam as a **non-Steam game**, for example with the SteamOS Devkit Client
    (Title Upload, start command `KeySight.arm64`), or from desktop mode. KeySight runs fine
@@ -96,13 +98,13 @@ godot --headless --path . --export-release "Steam Frame Arm64"
 | Where | Action |
 |---|---|
 | Controller | Point at the panel and pull the trigger. The stick scrolls the song list. A/X start or pause, B/Y restart. |
-| Menu options | *Modus* (wait / play along), *Handen* (both / left / right), *Tempo*, *Beeld* (falling notes / score / both), *Hz* (72 / 90 / 120), *Toetsen* (how visible the virtual keys are), *Passthrough* |
+| Menu options | Language button (top right), *Mode* (wait / play along), *Hands* (both / left / right), *Tempo*, *View* (falling notes / score / both), *Hz* (72 / 90 / 120), *Keys* (how visible the virtual keys are), *Passthrough* |
 | Piano only | Middle pedal starts, pauses or restarts. In the menu, the lowest A selects the previous song and the lowest B the next one. |
 | Desktop (testing) | Mouse on the panel, Space, arrow keys (song/tempo), W, H, R, B (-5 s), K, P, Esc |
 
-**Calibration:** press *Kalibreren*, hold a controller and use the yellow dot to press real keys one
+**Calibration:** press *Calibrate*, hold a controller and use the yellow dot to press real keys one
 at a time, near their front edge: first far left, then far right, then a few in the middle.
-Then press *Klaar*. Use *Bijstellen* to nudge the keyboard with the sticks (right stick: sideways
+Then press *Done*. Use *Adjust* to nudge the keyboard with the sticks (right stick: sideways
 and depth, left stick: height and rotation), and to move the panel higher or lower or tilt it.
 
 ## Known limits
@@ -116,7 +118,6 @@ and depth, left stick: height and rotation), and to move the panel higher or low
   recognising the keyboard visually.
 - **No sound and no MIDI output**: your piano makes the sound, and Godot has no MIDI out, so
   there's no accompaniment playback.
-- The interface is currently in **Dutch**.
 
 ## Troubleshooting
 
@@ -125,7 +126,7 @@ and depth, left stick: height and rotation), and to move the panel higher or low
 - **Piano not detected**: check `cat /proc/asound/cards` over SSH. Full-speed USB instruments
   sometimes fail on the direct port; try a USB 2.0 hub (with power delivery so the headset
   keeps charging).
-- **Keyboard overlay in the wrong place**: run *Kalibreren* again. The overlay is stored relative
+- **Keyboard overlay in the wrong place**: run *Calibrate* again. The overlay is stored relative
   to the SteamVR play area, so recentring can move it.
 - Logs: start the binary from a shell, or wrap it in a script that writes stdout to a file.
 
@@ -133,14 +134,13 @@ and depth, left stick: height and rotation), and to move the panel higher or low
 
 | Folder | Contents |
 |---|---|
-| `step2-leren/` | **KeySight** (Godot project). Scripts are in `scripts/`; `tools/make_songs.py` generates the bundled songs. |
+| `step2-learn/` | **KeySight** (Godot project). Scripts are in `scripts/`; `tools/make_songs.py` generates the bundled songs. |
 | `step1-midi-test/` | The first prototype: checks that USB-MIDI and passthrough work on the Frame, with a diagnostics panel. |
 | `artwork/` | Steam library artwork plus the script that makes it |
 | `docs/` | Screenshots and the hardware checklist |
 
 ## Roadmap
 
-- English interface (with Dutch kept as an option)
 - Hand tracking once the Frame offers it
 - Loop a passage, metronome, count-in
 - Sheet-music view, finger numbers
@@ -153,6 +153,15 @@ us whether it was detected, and the output of `cat /proc/asound/cards`. Please r
 before sending a PR. Songs you contribute must be public-domain compositions in your own
 arrangement, or come with a licence that allows redistribution.
 
+**Adding a language** takes one file: copy `step2-learn/translations/messages.pot` to `<code>.po` (for
+example `fr.po`), set `Language:` in its header and translate the `msgstr` lines. The `msgid` lines are
+the English source texts; leave them as they are, and keep placeholders such as `%d` in the same order.
+KeySight finds the file by itself and adds it to the language button. The self-test reports missing
+texts and placeholders that don't match. The bundled font covers Latin script only.
+
+**New or changed texts** in the scripts are written in English and also go into `messages.pot` and the
+`.po` files; the self-test tells you which ones are missing.
+
 ## Credits and licences
 
 - Code: MIT, see [LICENSE](LICENSE). Built with the help of Claude (Anthropic).
@@ -162,13 +171,12 @@ arrangement, or come with a licence that allows redistribution.
 - Bundled songs: a C major scale, *Twinkle Twinkle Little Star* and *Frère Jacques*
   (traditional), Beethoven's *Ode to Joy* and the opening of *Für Elise*. All are public-domain
   compositions in new arrangements made for this project (MIT), generated by
-  `step2-leren/tools/make_songs.py`.
+  `step2-learn/tools/make_songs.py`.
 - Artwork: AI-generated (ChatGPT) for this project.
 
-## Nederlands
+## Deutsch
 
-KeySight is een gratis app voor de Steam Frame om piano te leren op je eigen piano. Vallende
-noten komen via passthrough op je echte toetsen, met een wachtmodus, tempo en oefenen per
-hand. Je kunt eigen MIDI-bestanden gebruiken, je krijgt feedback, en je kalibreert door een
-paar toetsen aan te raken. De interface is in het Nederlands. Nog vroeg, getest op één
-Yamaha CLP-230.
+KeySight ist eine kostenlose App für die Steam Frame, mit der du auf deinem eigenen Klavier spielen
+lernst. Fallende Noten erscheinen per Passthrough auf deinen echten Tasten, mit Wartemodus, Tempo
+und Üben pro Hand. Du kannst eigene MIDI-Dateien verwenden, bekommst Rückmeldung und kalibrierst,
+indem du ein paar Tasten berührst. Die Oberfläche gibt es auf Deutsch, Englisch und Niederländisch.

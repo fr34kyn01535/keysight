@@ -1,27 +1,27 @@
 extends Node3D
-## KeySight: leer piano spelen op je eigen piano, met de Steam Frame.
+## KeySight: learn to play the piano on your own piano, with the Steam Frame.
 ##
-## Vallende noten op de echte toetsen (passthrough), wachtmodus, tempo,
-## oefenen per hand, MIDI-bestanden, feedback per noot, een resultatenkaart
-## en automatische kalibratie door echte toetsen in te drukken.
+## Falling notes on the real keys (passthrough), wait mode, tempo,
+## practice per hand, MIDI files, feedback per note, a results card
+## and automatic calibration by pressing real keys.
 ##
-## Bediening
-##   Controller: wijs naar het scherm en druk op de trekker. Stick = scrollen.
-##     A/X = start/pauze, B/Y = opnieuw.
-##   Zonder controller (handen op de piano):
-##     middelste pedaal (sostenuto)     = start / pauze / opnieuw
-##     laagste A (A0) / laagste B (B0)  = vorig / volgend lied (in het menu)
-##     In de wachtmodus start de klok bij de eerste juiste toets.
-##   Pc: muis op het scherm, spatie start/pauze, links/rechts lied, op/neer
-##     tempo, W wacht, H hand, R opnieuw, B -5 s, K kalibreren, P passthrough.
+## Controls
+##   Controller: point at the panel and pull the trigger. Stick = scroll.
+##     A/X = start/pause, B/Y = restart.
+##   Without a controller (hands on the piano):
+##     middle pedal (sostenuto)         = start / pause / restart
+##     lowest A (A0) / lowest B (B0)    = previous / next song (in the menu)
+##     In wait mode the clock starts on the first correct key.
+##   PC: mouse on the panel, space start/pause, left/right song, up/down
+##     tempo, W wait, H hand, R restart, B -5 s, K calibrate, P passthrough.
 
 const SONG_DIRS := ["res://songs"]
-const CALIB_FILE := "user://kalibratie.cfg"
-const SETTINGS_FILE := "user://instellingen.cfg"
+const CALIB_FILE := "user://calibration.cfg"
+const SETTINGS_FILE := "user://settings.cfg"
 const SCORES_FILE := "user://scores.cfg"
-const DIAG_FILE := "user://keysight_diagnose.txt"
+const DIAG_FILE := "user://keysight_diagnostics.txt"
 const KEY_ALPHAS := [0.10, 0.35, 1.0]
-const KEY_ALPHA_NAMES := ["dun", "zwak", "vol"]
+const KEY_ALPHA_NAMES := ["thin", "faint", "solid"]
 const COLOR_OK := Color(0.24, 0.86, 0.59, 0.95)
 const COLOR_BAD := Color(1.0, 0.25, 0.25, 0.95)
 const SCREEN_W := 0.90
@@ -54,7 +54,7 @@ var calibrating := false
 var fine_tune := false
 var _calib_base := Transform3D.IDENTITY
 var _calib_before := Transform3D.IDENTITY
-var _offset := Vector4.ZERO      # x, y (hoogte), z, yaw (graden)
+var _offset := Vector4.ZERO      # x, y (height), z, yaw (degrees)
 var _has_calib := false
 var _placed := false
 var _start_msec := 0
@@ -74,11 +74,14 @@ var _song_info := ""
 func _ready() -> void:
 	_start_msec = Time.get_ticks_msec()
 	var args := OS.get_cmdline_user_args()
+	Languages.load_all()
 	if "--selftest" in args:
 		set_process(false)
 		var st: Node = load("res://scripts/selftest.gd").new()
 		add_child(st)
 		return
+	LegacyFiles.migrate("user://", OS.get_executable_path().get_base_dir())
+	_init_language(args)
 	_setup_xr()
 	_build_scene()
 	midi = MidiMonitor.new()
@@ -94,7 +97,7 @@ func _ready() -> void:
 	_load_settings()
 	_layout_screen()
 	_load_calibration()
-	# Testopties: -- --song <nr> --nowait --state <naam>
+	# Test options: -- --song <no> --nowait --state <name>
 	var si := args.find("--song")
 	if si >= 0 and si + 1 < args.size():
 		song_index = int(args[si + 1]) - 1
@@ -103,9 +106,9 @@ func _ready() -> void:
 	_select_song(song_index)
 	_refresh_options()
 	if xr_active:
-		# De XR-sessie draait pas na een paar frames: dan pas Hz uitlezen/instellen.
+		# The XR session only runs after a few frames: read/set the refresh rate then.
 		get_tree().create_timer(2.0).timeout.connect(func() -> void:
-			_log("[hz] beschikbaar: %s, nu %.0f Hz" % [_refresh_rates(), _current_rate()])
+			_log("[hz] available: %s, now %.0f Hz" % [_refresh_rates(), _current_rate()])
 			if _wanted_rate > 0.0:
 				_apply_refresh_rate(_wanted_rate)
 			_refresh_options())
@@ -114,14 +117,14 @@ func _ready() -> void:
 	_set_state("menu")
 	if "--demo" in args:
 		_demo = true
-		_log("[demo] speelt het lied automatisch, met kleine foutjes")
+		_log("[demo] plays the song by itself, with small mistakes")
 		_start_lesson()
 	var st_i := args.find("--state")
 	if st_i >= 0 and st_i + 1 < args.size():
 		_test_state(args[st_i + 1])
 	var shot := args.find("--shot")
 	if shot >= 0 and shot + 2 < args.size():
-		# --shot <pad.png> <seconden>: schermafbeelding maken en stoppen (voor tests).
+		# --shot <path.png> <seconds>: take a screenshot and quit (for tests).
 		var path := args[shot + 1]
 		get_tree().create_timer(float(args[shot + 2])).timeout.connect(func() -> void:
 			get_viewport().get_texture().get_image().save_png(path)
@@ -140,7 +143,7 @@ func _setup_xr() -> void:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		_set_passthrough(true)
 	else:
-		print("[KeySight] Geen OpenXR, desktopmodus.")
+		print("[KeySight] No OpenXR, desktop mode.")
 
 
 func _set_passthrough(on: bool) -> void:
@@ -196,7 +199,7 @@ func _build_scene() -> void:
 	highway.name = "NoteHighway"
 	keyboard.add_child(highway)
 
-	# Scherm boven de muziekstandaard, licht naar de ogen gekanteld.
+	# Panel above the music stand, tilted slightly towards the eyes.
 	screen = VrScreen.new(SCREEN_W, SCREEN_H)
 	screen.name = "Screen"
 	_layout_screen()
@@ -229,7 +232,7 @@ func _sphere(r: float, color: Color) -> MeshInstance3D:
 
 
 func _add_pointer(ctrl: XRController3D, hand: StringName) -> void:
-	# Geel bolletje = meetpunt bij kalibratie.
+	# Yellow dot = measuring point for calibration.
 	ctrl.add_child(_sphere(0.006, Color(1, 0.9, 0.1)))
 	var box := BoxMesh.new()
 	box.size = Vector3(0.0018, 0.0018, 1.0)
@@ -257,7 +260,7 @@ func _place_in_front_of_head() -> void:
 	_placed = true
 
 
-# ---------------------------------------------------------------- liedjes
+# ---------------------------------------------------------------- songs
 
 func _scan_songs() -> void:
 	songs.clear()
@@ -279,7 +282,7 @@ func _scan_songs() -> void:
 				var s := MidiSong.load_file(path)
 				songs.append(path)
 				song_meta.append({"title": s.title, "dur": s.duration, "notes": s.notes.size(), "error": s.error})
-	_log("[liedjes] %d gevonden; eigen .mid in %s" % [songs.size(), OS.get_executable_path().get_base_dir().path_join("songs")])
+	_log("[songs] %d found; your own .mid in %s" % [songs.size(), OS.get_executable_path().get_base_dir().path_join("songs")])
 	_refresh_song_list()
 
 
@@ -289,7 +292,7 @@ func _refresh_song_list() -> void:
 	var list := []
 	for i in songs.size():
 		var m: Dictionary = song_meta[i]
-		var best: float = scores.get_value("beste", songs[i].get_file(), -1.0)
+		var best: float = scores.get_value("best", songs[i].get_file(), -1.0)
 		list.append({"title": m["title"], "dur": PracticeSession._mmss(m["dur"]),
 			"best": ("%d%%" % roundi(best)) if best >= 0 else ""})
 	ui.set_songs(list)
@@ -297,12 +300,12 @@ func _refresh_song_list() -> void:
 
 func _select_song(i: int) -> void:
 	if songs.is_empty():
-		ui.set_selected(-1, "Geen liedjes gevonden", "Zet .mid-bestanden in ~/pianovr/songs")
+		ui.set_selected(-1, "No songs found", "Put .mid files in ~/.local/share/KeySight/songs")
 		return
 	song_index = posmod(i, songs.size())
 	var s := MidiSong.load_file(songs[song_index])
 	if s.error != "":
-		_log("[lied] %s: %s" % [songs[song_index].get_file(), s.error])
+		_log("[song] %s: %s" % [songs[song_index].get_file(), s.error])
 	session.load_song(s)
 	highway.set_notes(session.notes)
 	score_model = ScoreModel.new()
@@ -313,20 +316,20 @@ func _select_song(i: int) -> void:
 	for n in session.notes:
 		if n["hand"] == 0:
 			left += 1
-	var info := "%s  ·  %d noten  ·  links %d / rechts %d" % [
+	var info := tr("%s  ·  %d notes  ·  left %d / right %d") % [
 		PracticeSession._mmss(s.duration), session.notes.size(), left, session.notes.size() - left]
 	if s.pedal.size() > 0:
-		info += "  ·  met pedaal"
+		info += tr("  ·  with pedal")
 	if s.error != "":
-		info = "Kan niet lezen: " + s.error
+		info = tr("Can't read: %s") % tr(s.error)
 	_song_info = info
 	ui.set_selected(song_index, s.title, info)
-	_log("[lied] %s: %d noten, %s, handen %s, pedaal %d wissels" % [
+	_log("[song] %s: %d notes, %s, hands %s, pedal %d changes" % [
 		s.title, session.notes.size(), PracticeSession._mmss(s.duration), s.hand_rule, s.pedal.size()])
 	_save_settings()
 
 
-# ---------------------------------------------------------------- toestanden
+# ---------------------------------------------------------------- states
 
 func _set_state(st: String) -> void:
 	ui_state = st
@@ -341,7 +344,7 @@ func _start_lesson() -> void:
 	session.restart()
 	keyboard.release_all()
 	_set_state("lesson")
-	# In de wachtmodus start de klok bij de eerste juiste toets.
+	# In wait mode the clock starts on the first correct key.
 	session.playing = not session.wait_mode
 	_update_hud(true)
 
@@ -376,7 +379,7 @@ func _maybe_report_partial() -> void:
 	_save_report(rep, true)
 
 
-# ---------------------------------------------------------------- invoer
+# ---------------------------------------------------------------- input
 
 func _on_note_on(note: int, vel: int, _ch: int) -> void:
 	if calibrating:
@@ -384,7 +387,7 @@ func _on_note_on(note: int, vel: int, _ch: int) -> void:
 		_calibration_sample(note)
 		return
 	if ui_state == "menu":
-		# Liedkeuze met de laagste toetsen.
+		# Choose a song with the lowest keys.
 		if note == 21:
 			_select_song(song_index - 1)
 			keyboard.flash(note, COLOR_OK)
@@ -428,7 +431,7 @@ func _on_button(button: StringName, hand: StringName) -> void:
 	if b == "trigger_click":
 		var now := Time.get_ticks_msec()
 		if now - int(_trigger_msec.get(hand, 0)) < 400:
-			return   # dubbele trekker-events negeren
+			return   # ignore double trigger events
 		_trigger_msec[hand] = now
 		var c: XRController3D = hands[hand]
 		var hit := screen.ray_hit(c.global_position, -c.global_basis.z)
@@ -464,7 +467,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if k == null or not k.pressed or k.echo:
 		return
 	if fine_tune and k.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
-		return   # pijltjes zijn dan voor het bijstellen
+		return   # the arrow keys are used for adjusting then
 	match k.keycode:
 		KEY_SPACE: _toggle_play()
 		KEY_LEFT: _on_ui("song", song_index - 1)
@@ -486,6 +489,7 @@ func _on_ui(id: String, arg: Variant) -> void:
 		"start": _start_lesson()
 		"mode": session.set_wait_mode(bool(arg))
 		"hand": session.set_practice_hand(int(arg))
+		"lang": _set_language(Languages.next(TranslationServer.get_locale()))
 		"view":
 			view_mode = int(arg)
 			_layout_screen()
@@ -537,28 +541,28 @@ func _refresh_options() -> void:
 		"keys": KEY_ALPHA_NAMES[key_alpha_i], "passthrough": passthrough_on, "view": view_mode,
 		"hz_text": _hz_text(),
 		"hz_disabled": not xr_active,
-		"hz_note": "Kies 72, 90 of 120 Hz. Als de headset het niet meteen aanbiedt, geldt het na een herstart van KeySight."})
+		"hz_note": tr("Choose 72, 90 or 120 Hz. If the headset doesn't offer it right away, it applies after restarting KeySight.")})
 
 
-# ---------------------------------------------------------------- verversingsfrequentie
+# ---------------------------------------------------------------- refresh rate
 
 var _wanted_rate := 0.0
-var view_mode := 2          # 0 vallende noten, 1 partituur, 2 beide
-var screen_dy := 0.0       # door de gebruiker: scherm hoger/lager (m)
-var screen_tilt := 0.0     # door de gebruiker: extra kanteling (graden)
+var view_mode := 2          # 0 falling notes, 1 score, 2 both
+var screen_dy := 0.0       # set by the user: panel higher/lower (m)
+var screen_tilt := 0.0     # set by the user: extra tilt (degrees)
 
 
-## Plaatst het scherm: met partituur lager (muziekstandaard-hoogte), dichterbij
-## en meer gekanteld, en de vallende noten dan korter zodat ze niet raken.
+## Places the panel: with the score it is lower (music stand height), closer
+## and tilted more, and the falling notes are shorter so they don't touch.
 func _layout_screen() -> void:
 	var with_score := view_mode != 0
 	highway.max_height = NoteHighway.SHORT_HEIGHT if view_mode == 2 else NoteHighway.MAX_HEIGHT
 	var bottom := (highway.max_height if view_mode == 2 else 0.0) + 0.03
 	if not with_score:
 		bottom = NoteHighway.MAX_HEIGHT + 0.03
-	# Met partituur: achterover leunen zoals een muziekstandaard (bovenkant van je af).
+	# With score: lean back like a music stand (top away from you).
 	var tilt := (-8.0 if with_score else 12.0) + screen_tilt
-	# Midden van het scherm, rekening houdend met de kanteling.
+	# Centre of the panel, taking the tilt into account.
 	var half := SCREEN_H / 2.0
 	var y := bottom + half * cos(deg_to_rad(tilt)) + screen_dy
 	var z := (-0.20 if with_score else -0.24) + half * sin(deg_to_rad(tilt))
@@ -586,23 +590,23 @@ func _apply_refresh_rate(rate: float) -> void:
 		return
 	xr.display_refresh_rate = rate
 	Engine.physics_ticks_per_second = roundi(rate)
-	_log("[hz] gevraagd %.0f Hz, nu %.0f Hz (beschikbaar: %s)" % [rate, _current_rate(), _refresh_rates()])
+	_log("[hz] requested %.0f Hz, now %.0f Hz (available: %s)" % [rate, _current_rate(), _refresh_rates()])
 
 
 const HZ_CHOICES := [72.0, 90.0, 120.0]
-const HZ_FILE := "keysight_hz.txt"   # naast de app; het startscript zet dit in SteamVR
+const HZ_FILE := "keysight_hz.txt"   # next to the app; the launcher script applies it in SteamVR
 
 
 func _hz_text() -> String:
 	var now := _current_rate()
 	if _wanted_rate > 0.0 and absf(_wanted_rate - now) > 0.5:
-		return "%d Hz (na herstart)" % roundi(_wanted_rate)
+		return tr("%d Hz (restart)") % roundi(_wanted_rate)
 	return "%d Hz" % roundi(now) if now > 0.0 else "Hz"
 
 
-## Wisselt 72 -> 90 -> 120 Hz. Biedt OpenXR de frequentie meteen aan, dan
-## schakelen we direct. Anders schrijven we de keuze weg; het startscript
-## zet hem als SteamVR-voorkeur voor deze app, zodat hij na herstart geldt.
+## Cycles 72 -> 90 -> 120 Hz. If OpenXR offers the rate right away we
+## switch directly. Otherwise we write the choice to a file; the launcher
+## script sets it as SteamVR preference for this app, so it applies after a restart.
 func _next_refresh_rate() -> void:
 	var base := _wanted_rate if _wanted_rate > 0.0 else _current_rate()
 	var i := -1
@@ -618,12 +622,12 @@ func _next_refresh_rate() -> void:
 	if f:
 		f.store_string(str(roundi(_wanted_rate)))
 		f.close()
-	_log("[hz] gekozen %d Hz (nu %.0f, OpenXR biedt %s)" % [roundi(_wanted_rate), _current_rate(), rates])
+	_log("[hz] chose %d Hz (now %.0f, OpenXR offers %s)" % [roundi(_wanted_rate), _current_rate(), rates])
 
 
-# ---------------------------------------------------------------- kalibratie
+# ---------------------------------------------------------------- calibration
 
-const CALIB_STEPS := "Houd een controller vast en druk met het gele bolletje echte toetsen in, één per keer, vlak bij de voorrand.\nBegin helemaal links, dan helemaal rechts, dan een paar in het midden. Druk daarna op Klaar."
+const CALIB_STEPS := "Hold a controller and press real keys with the yellow dot, one at a time, close to the front edge.\nStart at the far left, then the far right, then a few in the middle. Then press Done."
 
 
 func _start_calibration() -> void:
@@ -634,35 +638,35 @@ func _start_calibration() -> void:
 	calibrator.reset()
 	keyboard.base_alpha = 1.0
 	_set_state("calib")
-	ui.set_calib("Kalibreren", CALIB_STEPS, calibrator.status_text(), 0, false)
-	_log("[kalibratie] gestart")
+	ui.set_calib("Calibrate", CALIB_STEPS, calibrator.status_text(), 0, false)
+	_log("[calibration] started")
 
 
 func _calibration_sample(note: int) -> void:
 	var p := _pressing_point(note)
 	if p == Vector3.ZERO:
-		_log("[kalibratie] %s genegeerd: geen controller gevolgd" % MidiMonitor.note_name(note))
-		ui.set_calib("Kalibreren", CALIB_STEPS, "Geen controller gezien. Houd een controller vast (lampje aan) en druk opnieuw.",
+		_log("[calibration] %s ignored: no controller tracked" % MidiMonitor.note_name(note))
+		ui.set_calib("Calibrate", CALIB_STEPS, tr("No controller seen. Hold a controller (light on) and press again."),
 			calibrator.samples.size(), calibrator.last_fit.get("ok", false))
 		return
 	var msg := calibrator.add_sample(note, p)
 	if msg == "":
 		return
-	_log("[kalibratie] %s @ %s: %s" % [MidiMonitor.note_name(note), p, msg])
+	_log("[calibration] %s @ %s: %s" % [MidiMonitor.note_name(note), p, msg])
 	var f := calibrator.last_fit
-	ui.set_calib("Kalibreren", CALIB_STEPS, msg, calibrator.samples.size(), f.get("ok", false))
+	ui.set_calib("Calibrate", CALIB_STEPS, msg, calibrator.samples.size(), f.get("ok", false))
 	if f.get("ok", false):
-		# Live voorbeeld: klavier springt meteen naar de nieuwe plek.
+		# Live preview: the keyboard jumps to the new place right away.
 		keyboard.place_by_corners(f["left"], f["right"], Vector3.UP, true)
 		_placed = true
 
 
-## Welke controller drukte de toets in? Met een fit: de controller die het
-## dichtst bij de voorspelde plek is. Anders: de controller die net het
-## snelst omlaag bewoog.
+## Which controller pressed the key? With a fit: the controller closest
+## to the predicted place. Otherwise: the controller that just moved
+## down fastest.
 func _pressing_point(note: int) -> Vector3:
 	var f := calibrator.last_fit
-	# Alleen controllers die echt gevolgd worden (anders is de positie 0,0,0).
+	# Only controllers that are really tracked (otherwise the position is 0,0,0).
 	var tracked: Array = []
 	for h in hands.keys():
 		var c: XRController3D = hands[h]
@@ -703,14 +707,14 @@ func _finish_calibration() -> void:
 		_has_calib = true
 		_placed = true
 		_save_calibration()
-		_calib_msg = "Gekalibreerd met %d punten: breedte %.1f cm (standaard %.1f), passing %.1f mm." % [
+		_calib_msg = tr("Calibrated with %d points: width %.1f cm (standard %.1f), fit %.1f mm.") % [
 			f["n"], f["width"] * 100.0, PianoKeyboard.nominal_width() * 100.0, f["rms"] * 1000.0]
-		_log("[kalibratie] " + _calib_msg)
+		_log("[calibration] " + _calib_msg)
 		_set_state("menu")
 	else:
 		calibrating = true
 		keyboard.base_alpha = 1.0
-		ui.set_calib("Kalibreren", CALIB_STEPS, "Nog niet goed genoeg: " + str(f.get("why", "druk nog een paar toetsen.")),
+		ui.set_calib("Calibrate", CALIB_STEPS, tr("Not good enough yet: %s") % str(f.get("why", tr("press a few more keys."))),
 			calibrator.samples.size(), false)
 
 
@@ -735,9 +739,9 @@ func _start_tune() -> void:
 
 
 func _update_tune_text() -> void:
-	ui.set_calib("Bijstellen",
-		"Rechter stick: naar links/rechts en naar voren/achteren.\nLinker stick: omhoog/omlaag en draaien.\nLeg het klavier precies over de echte toetsen en druk op Klaar.",
-		"Verschuiving %+.1f cm opzij, %+.1f cm diepte, %+.1f cm hoogte, %+.1f graden" % [
+	ui.set_calib("Adjust",
+		"Right stick: left/right and forwards/backwards.\nLeft stick: up/down and rotate.\nLine the keyboard up with the real keys and press Done.",
+		tr("Offset %+.1f cm sideways, %+.1f cm depth, %+.1f cm height, %+.1f degrees") % [
 			_offset.x * 100, _offset.z * 100, _offset.y * 100, _offset.w], -1, true, true)
 
 
@@ -778,23 +782,23 @@ func _save_calibration() -> void:
 	if not _has_calib:
 		return
 	var cfg := ConfigFile.new()
-	cfg.set_value("klavier", "basis", _calib_base)
-	cfg.set_value("klavier", "bijstelling", _offset)
+	cfg.set_value("keyboard", "base", _calib_base)
+	cfg.set_value("keyboard", "offset", _offset)
 	cfg.save(CALIB_FILE)
 
 
 func _load_calibration() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(CALIB_FILE) != OK:
-		_calib_msg = "Nog niet gekalibreerd"
+		_calib_msg = "Not calibrated yet"
 		return
-	_calib_base = cfg.get_value("klavier", "basis", Transform3D.IDENTITY)
-	_offset = cfg.get_value("klavier", "bijstelling", Vector4.ZERO)
+	_calib_base = cfg.get_value("keyboard", "base", Transform3D.IDENTITY)
+	_offset = cfg.get_value("keyboard", "offset", Vector4.ZERO)
 	_has_calib = true
 	if xr_active:
 		_apply_calibration()
 		_placed = true
-	_calib_msg = "Kalibratie hersteld"
+	_calib_msg = "Calibration restored"
 
 
 # ---------------------------------------------------------------- per frame
@@ -804,11 +808,11 @@ var _ft_n := 0
 
 
 func _process(delta: float) -> void:
-	# Gemiddelde frametijd elke 10 s in het log (moet ~13,9 ms zijn bij 72 Hz).
+	# Average frame time every 10 s in the log (should be ~13.9 ms at 72 Hz).
 	_ft_sum += delta
 	_ft_n += 1
 	if _ft_sum >= 10.0:
-		_log("[perf] gemiddeld %.1f ms per frame (%d fps)" % [_ft_sum / _ft_n * 1000.0, roundi(_ft_n / _ft_sum)])
+		_log("[perf] average %.1f ms per frame (%d fps)" % [_ft_sum / _ft_n * 1000.0, roundi(_ft_n / _ft_sum)])
 		_ft_sum = 0.0
 		_ft_n = 0
 	if xr_active and not _placed and Time.get_ticks_msec() - _start_msec > 1500:
@@ -848,7 +852,7 @@ func _track_hands() -> void:
 			hist.pop_front()
 
 
-## Straal + cursor tekenen en de muis in het scherm bewegen.
+## Draws ray + cursor and moves the mouse in the panel.
 func _update_pointer(delta: float) -> void:
 	if not xr_active:
 		return
@@ -876,7 +880,7 @@ func _update_pointer(delta: float) -> void:
 	cursor.visible = true
 	cursor.global_position = active_hit["point"]
 	screen.pointer_move(active_hit["px"])
-	# Stick = lijst scrollen.
+	# Stick = scroll the list.
 	var stick: Vector2 = hands[active].get_vector2("primary")
 	if absf(stick.y) > 0.25 and ui_state == "menu":
 		ui.scroll_songs(-stick.y * 900.0 * delta)
@@ -896,23 +900,23 @@ func _update_hud(force := false) -> void:
 			for k in s.groups[s._gi]["idx"]:
 				if s.notes[k]["state"] == NoteHighway.PENDING:
 					names.append(MidiMonitor.note_name(s.notes[k]["pitch"]))
-		fb = "Wacht op jou: " + " ".join(names)
+		fb = tr("Waiting for you: %s") % " ".join(names)
 		col = AppUI.AMBER
 	elif not s.playing and not s.done:
-		fb = "Speel de eerste noot om te beginnen" if s.wait_mode and counted == 0 else "Gepauzeerd: middelste pedaal of Verder"
-	elif fb.begins_with("Perfect") or fb.begins_with("Raak"):
+		fb = tr("Play the first note to begin") if s.wait_mode and counted == 0 else tr("Paused: middle pedal or Resume")
+	elif s.last_kind == "hit":
 		col = AppUI.ACCENT
-	elif fb.begins_with("Fout"):
+	elif s.last_kind == "wrong":
 		col = AppUI.BAD
-	elif fb.begins_with("Gemist"):
+	elif s.last_kind == "missed":
 		col = AppUI.AMBER
 	ui.update_hud({
 		"title": s.song.title if s.song else "-",
-		"sub": "%s / %s  ·  tempo %d%%  ·  %s  ·  %s" % [
+		"sub": tr("%s / %s  ·  tempo %d%%  ·  %s  ·  %s") % [
 			PracticeSession._mmss(maxf(0.0, s.t - first)),
 			PracticeSession._mmss(dur - first), roundi(s.speed * 100),
-			"wachten" if s.wait_mode else "meespelen",
-			{-1: "beide handen", 0: "linkerhand", 1: "rechterhand"}[s.practice_hand]],
+			tr("wait") if s.wait_mode else tr("play along"),
+			{-1: tr("both hands"), 0: tr("left hand"), 1: tr("right hand")}[s.practice_hand]],
 		"progress": clampf((s.t - first) / maxf(0.1, dur - first), 0.0, 1.0),
 		"acc": ("%d%%" % roundi(100.0 * s.hits / counted)) if counted > 0 else "-",
 		"feedback": fb,
@@ -921,18 +925,18 @@ func _update_hud(force := false) -> void:
 	})
 
 
-# ---------------------------------------------------------------- rapport
+# ---------------------------------------------------------------- report
 
 func _on_finished(rep: String) -> void:
-	print("\n[RAPPORT]\n", rep, "\n")
+	print("\n[REPORT]\n", rep, "\n")
 	_save_report(rep, false)
-	# Beste score bewaren.
+	# Keep the best score.
 	var acc: float = session.summary.get("acc", 0.0)
 	var scores := ConfigFile.new()
 	scores.load(SCORES_FILE)
 	var key := songs[song_index].get_file()
-	if acc > float(scores.get_value("beste", key, -1.0)):
-		scores.set_value("beste", key, acc)
+	if acc > float(scores.get_value("best", key, -1.0)):
+		scores.set_value("best", key, acc)
 		scores.save(SCORES_FILE)
 		_refresh_song_list()
 		ui.set_selected(song_index, session.song.title, _song_info)
@@ -943,29 +947,55 @@ func _on_finished(rep: String) -> void:
 
 func _save_report(rep: String, partial: bool) -> void:
 	var stamp := Time.get_datetime_string_from_system(false, false).replace(":", "-").replace("T", "_")
-	var fname := "%s_%s%s.txt" % [stamp, session.song.title.validate_filename() if session.song else "lied", "_tussentijds" if partial else ""]
-	for dir in ["user://rapporten", OS.get_executable_path().get_base_dir().path_join("rapporten")]:
+	var fname := "%s_%s%s.txt" % [stamp, session.song.title.validate_filename() if session.song else "song", "_partial" if partial else ""]
+	for dir in ["user://reports", OS.get_executable_path().get_base_dir().path_join("reports")]:
 		DirAccess.make_dir_recursive_absolute(dir)
 		var f := FileAccess.open(dir.path_join(fname), FileAccess.WRITE)
 		if f:
 			f.store_string(rep + "\n")
 			f.close()
-			_log("[rapport] opgeslagen: " + ProjectSettings.globalize_path(dir.path_join(fname)))
+			_log("[report] saved: " + ProjectSettings.globalize_path(dir.path_join(fname)))
 
 
-# ---------------------------------------------------------------- instellingen
+# ---------------------------------------------------------------- language
+
+var _language := ""        # chosen in the menu; empty = system language
+
+
+## Language: `-- --lang <code>`, otherwise the choice from the menu, otherwise
+## the system language, and English if we don't have that one.
+func _init_language(args: PackedStringArray) -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS_FILE) == OK:
+		_language = cfg.get_value("view", "language", "")
+	var lang := _language if _language != "" else OS.get_locale_language()
+	var i := args.find("--lang")
+	if i >= 0 and i + 1 < args.size():
+		lang = args[i + 1]
+	Languages.use(lang)
+
+
+## Godot translates fixed texts itself; composed texts we build again.
+func _set_language(lang: String) -> void:
+	_language = Languages.use(lang)
+	_select_song(song_index)
+	_refresh_diagnostics()
+
+
+# ---------------------------------------------------------------- settings
 
 func _save_settings() -> void:
 	var cfg := ConfigFile.new()
-	cfg.set_value("oefenen", "lied", songs[song_index].get_file() if not songs.is_empty() else "")
-	cfg.set_value("oefenen", "tempo", session.speed)
-	cfg.set_value("oefenen", "wachten", session.wait_mode)
-	cfg.set_value("oefenen", "hand", session.practice_hand)
-	cfg.set_value("oefenen", "toetsen", key_alpha_i)
-	cfg.set_value("beeld", "hz", _wanted_rate)
-	cfg.set_value("beeld", "weergave", view_mode)
-	cfg.set_value("beeld", "scherm_dy", screen_dy)
-	cfg.set_value("beeld", "scherm_kanteling", screen_tilt)
+	cfg.set_value("practice", "song", songs[song_index].get_file() if not songs.is_empty() else "")
+	cfg.set_value("practice", "tempo", session.speed)
+	cfg.set_value("practice", "wait", session.wait_mode)
+	cfg.set_value("practice", "hand", session.practice_hand)
+	cfg.set_value("practice", "keys", key_alpha_i)
+	cfg.set_value("view", "language", _language)
+	cfg.set_value("view", "hz", _wanted_rate)
+	cfg.set_value("view", "mode", view_mode)
+	cfg.set_value("view", "screen_dy", screen_dy)
+	cfg.set_value("view", "screen_tilt", screen_tilt)
 	cfg.save(SETTINGS_FILE)
 
 
@@ -973,26 +1003,26 @@ func _load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_FILE) != OK:
 		return
-	var wanted: String = cfg.get_value("oefenen", "lied", "")
+	var wanted: String = cfg.get_value("practice", "song", "")
 	for i in songs.size():
 		if songs[i].get_file() == wanted:
 			song_index = i
-	session.speed = cfg.get_value("oefenen", "tempo", 1.0)
-	session.set_wait_mode(cfg.get_value("oefenen", "wachten", true))
-	session.practice_hand = cfg.get_value("oefenen", "hand", -1)
-	key_alpha_i = clampi(cfg.get_value("oefenen", "toetsen", 0), 0, KEY_ALPHAS.size() - 1)
-	_wanted_rate = cfg.get_value("beeld", "hz", 0.0)
-	view_mode = clampi(cfg.get_value("beeld", "weergave", 2), 0, 2)
-	screen_dy = cfg.get_value("beeld", "scherm_dy", 0.0)
-	screen_tilt = cfg.get_value("beeld", "scherm_kanteling", 0.0)
+	session.speed = cfg.get_value("practice", "tempo", 1.0)
+	session.set_wait_mode(cfg.get_value("practice", "wait", true))
+	session.practice_hand = cfg.get_value("practice", "hand", -1)
+	key_alpha_i = clampi(cfg.get_value("practice", "keys", 0), 0, KEY_ALPHAS.size() - 1)
+	_wanted_rate = cfg.get_value("view", "hz", 0.0)
+	view_mode = clampi(cfg.get_value("view", "mode", 2), 0, 2)
+	screen_dy = cfg.get_value("view", "screen_dy", 0.0)
+	screen_tilt = cfg.get_value("view", "screen_tilt", 0.0)
 	keyboard.base_alpha = KEY_ALPHAS[key_alpha_i]
 
 
-# ---------------------------------------------------------------- log & diagnose
+# ---------------------------------------------------------------- log & diagnostics
 
 func _on_raw_midi(text: String) -> void:
-	# Noten en pedalen niet in het log (dat wordt anders te groot), wel scans en fouten.
-	if not text.begins_with("AAN") and not text.begins_with("UIT") and not text.begins_with("CC"):
+	# No notes and pedals in the log (it would get too big), but scans and errors.
+	if not text.begins_with("ON ") and not text.begins_with("OFF ") and not text.begins_with("CC"):
 		_log(text)
 
 
@@ -1006,11 +1036,11 @@ func _refresh_diagnostics() -> void:
 	lines.append_array(Diagnostics.platform_lines())
 	lines.append("")
 	lines.append_array(Diagnostics.xr_lines(xr))
-	lines.append("Passthrough actief: %s" % passthrough_on)
+	lines.append(tr("Passthrough active: %s") % passthrough_on)
 	lines.append("")
-	lines.append("MIDI-ingangen (Godot): %s" % (", ".join(midi.devices) if midi and not midi.devices.is_empty() else "geen"))
-	lines.append("Liedjes: %d   Kalibratie: %s" % [songs.size(), _calib_msg])
-	lines.append("Verversing: %.0f Hz, beschikbaar voor apps: %s" % [_current_rate(), _refresh_rates()])
+	lines.append(tr("MIDI inputs (Godot): %s") % (", ".join(midi.devices) if midi and not midi.devices.is_empty() else tr("none")))
+	lines.append(tr("Songs: %d   Calibration: %s") % [songs.size(), tr(_calib_msg)])
+	lines.append(tr("Refresh rate: %.0f Hz, available to apps: %s") % [_current_rate(), _refresh_rates()])
 	_diag_text = "\n".join(lines)
 	ui.set_diag(_diag_text)
 
@@ -1024,14 +1054,14 @@ func _save_diagnostics() -> void:
 
 # ---------------------------------------------------------------- tests
 
-## Voor schermafbeeldingen: zet de app in een bepaalde toestand.
+## For screenshots: puts the app in a certain state.
 func _test_state(st: String) -> void:
 	match st:
 		"results":
 			_start_lesson()
 			session.set_wait_mode(false)
 			session.playing = true
-			# Snel een stuk "spelen" met wat foutjes.
+			# Quickly "play" part of the song with some mistakes.
 			var rng := RandomNumberGenerator.new()
 			rng.seed = 5
 			for i in 4000:
@@ -1043,15 +1073,15 @@ func _test_state(st: String) -> void:
 					break
 		"calib":
 			_start_calibration()
-			ui.set_calib("Kalibreren", CALIB_STEPS, "3 punten, passing 2,1 mm, breedte 121,7 cm. Nog een paar toetsen verspreid is nauwkeuriger.", 3, true)
+			ui.set_calib("Calibrate", CALIB_STEPS, tr("3 points, fit 2.1 mm, width 121.7 cm. A few more keys spread out will be more accurate."), 3, true)
 		"diag":
 			_on_ui("diag", null)
 
 
 # ---------------------------------------------------------------- demo
 
-## Speelt het lied zelf via nep-MIDI-events, met kleine timingfouten en af
-## en toe een verkeerde of gemiste noot (start met: -- --demo).
+## Plays the song itself through fake MIDI events, with small timing errors and
+## now and then a wrong or missed note (start with: -- --demo).
 func _demo_step() -> void:
 	if ui_state != "lesson":
 		return
@@ -1067,10 +1097,10 @@ func _demo_step() -> void:
 		n["demo"] = true
 		var r := randf()
 		if r < 0.05:
-			continue   # gemist
+			continue   # missed
 		var pitch: int = n["pitch"]
 		if r < 0.09:
-			pitch += 1  # verkeerde toets
+			pitch += 1  # wrong key
 		_demo_send(pitch, clampi(n["vel"] + randi_range(-15, 15), 1, 127), true)
 		var off_after: float = (n["end"] - n["start"]) / session.speed * randf_range(0.6, 1.0)
 		get_tree().create_timer(off_after).timeout.connect(_demo_send.bind(pitch, 0, false))

@@ -1,0 +1,479 @@
+# KeySight interface texts. msgid is the English source text used in scripts/*.gd.
+msgid ""
+msgstr ""
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "learn on your own piano"
+msgstr "lerne auf deinem eigenen Klavier"
+
+msgid "SONGS"
+msgstr "LIEDER"
+
+msgid "MODE"
+msgstr "MODUS"
+
+msgid "Wait"
+msgstr "Warten"
+
+msgid "Play along"
+msgstr "Mitspielen"
+
+msgid "HANDS"
+msgstr "HÄNDE"
+
+msgid "Both"
+msgstr "Beide"
+
+msgid "Left"
+msgstr "Links"
+
+msgid "Right"
+msgstr "Rechts"
+
+msgid "TEMPO"
+msgstr "TEMPO"
+
+msgid "VIEW"
+msgstr "ANSICHT"
+
+msgid "Falling"
+msgstr "Fallend"
+
+msgid "Score"
+msgstr "Noten"
+
+msgid "Start"
+msgstr "Start"
+
+msgid "Calibrate"
+msgstr "Kalibrieren"
+
+msgid "Adjust"
+msgstr "Anpassen"
+
+msgid "Passthrough"
+msgstr "Passthrough"
+
+msgid "Diagnostics"
+msgstr "Diagnose"
+
+msgid "HITS"
+msgstr "TREFFER"
+
+msgid "Pause"
+msgstr "Pause"
+
+msgid "Resume"
+msgstr "Weiter"
+
+msgid "Restart"
+msgstr "Neu starten"
+
+msgid "Menu"
+msgstr "Menü"
+
+msgid "Done!"
+msgstr "Fertig!"
+
+msgid "WRONG"
+msgstr "FALSCH"
+
+msgid "MISSED"
+msgstr "VERPASST"
+
+msgid "STREAK"
+msgstr "SERIE"
+
+msgid "Next song"
+msgstr "Nächstes Lied"
+
+msgid "Beautiful!"
+msgstr "Großartig!"
+
+msgid "Well done!"
+msgstr "Gut gemacht!"
+
+msgid "Done, keep practising"
+msgstr "Fertig, übe noch etwas weiter"
+
+msgid "Play it again and see if your streak gets longer."
+msgstr "Spiel es noch einmal und schau, ob deine Serie länger wird."
+
+msgid "No difficult passages: 85% or better throughout"
+msgstr "Keine schwierigen Stellen: überall 85% oder besser"
+
+msgid "Timing: not measured in wait mode"
+msgstr "Timing: wird im Wartemodus nicht gemessen"
+
+msgid "Panel up"
+msgstr "Tafel höher"
+
+msgid "Panel down"
+msgstr "Tafel tiefer"
+
+msgid "Tilt more"
+msgstr "Mehr neigen"
+
+msgid "Tilt less"
+msgstr "Weniger neigen"
+
+msgid "Done"
+msgstr "Fertig"
+
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgid "Back"
+msgstr "Zurück"
+
+msgid "No songs found"
+msgstr "Keine Lieder gefunden"
+
+msgid "Hold a controller and press real keys with the yellow dot, one at a time, close to the front edge.\nStart at the far left, then the far right, then a few in the middle. Then press Done."
+msgstr "Halte einen Controller und drücke mit der gelben Kugel echte Tasten, eine nach der anderen, nahe der Vorderkante.\nBeginne ganz links, dann ganz rechts, dann ein paar in der Mitte. Drücke danach auf Fertig."
+
+msgid "Right stick: left/right and forwards/backwards.\nLeft stick: up/down and rotate.\nLine the keyboard up with the real keys and press Done."
+msgstr "Rechter Stick: links/rechts und vor/zurück.\nLinker Stick: hoch/runter und drehen.\nLege die Klaviatur genau über die echten Tasten und drücke auf Fertig."
+
+msgid "thin"
+msgstr "dünn"
+
+msgid "faint"
+msgstr "schwach"
+
+msgid "solid"
+msgstr "voll"
+
+msgid "Not calibrated yet"
+msgstr "Noch nicht kalibriert"
+
+msgid "Calibration restored"
+msgstr "Kalibrierung wiederhergestellt"
+
+msgid "Put .mid files in ~/.local/share/KeySight/songs"
+msgstr "Lege .mid-Dateien in ~/.local/share/KeySight/songs"
+
+msgid "Keys: %s"
+msgstr "Tasten: %s"
+
+msgid "hit"
+msgstr "getroffen"
+
+msgid "wait mode"
+msgstr "Wartemodus"
+
+msgid "play along"
+msgstr "Mitspielen"
+
+msgid "both hands"
+msgstr "beide Hände"
+
+msgid "left hand"
+msgstr "linke Hand"
+
+msgid "right hand"
+msgstr "rechte Hand"
+
+msgid "Hardest passage: %s"
+msgstr "Schwierigste Stelle: %s"
+
+msgid "%d %s measured"
+msgstr "%d %s gemessen"
+
+msgid "point"
+msgstr "Punkt"
+
+msgid "points"
+msgstr "Punkte"
+
+msgid "  -  fits"
+msgstr "  -  passt"
+
+msgid "  ·  with pedal"
+msgstr "  ·  mit Pedal"
+
+msgid "%s  ·  %d notes  ·  left %d / right %d"
+msgstr "%s  ·  %d Noten  ·  links %d / rechts %d"
+
+msgid "Can't read: %s"
+msgstr "Nicht lesbar: %s"
+
+msgid "%d Hz (restart)"
+msgstr "%d Hz (Neustart)"
+
+msgid "Choose 72, 90 or 120 Hz. If the headset doesn't offer it right away, it applies after restarting KeySight."
+msgstr "Wähle 72, 90 oder 120 Hz. Bietet die Brille es nicht sofort an, gilt es nach einem Neustart von KeySight."
+
+msgid "No controller seen. Hold a controller (light on) and press again."
+msgstr "Kein Controller erkannt. Halte einen Controller (Lämpchen an) und drücke noch einmal."
+
+msgid "Calibrated with %d points: width %.1f cm (standard %.1f), fit %.1f mm."
+msgstr "Mit %d Punkten kalibriert: Breite %.1f cm (Standard %.1f), Abweichung %.1f mm."
+
+msgid "Not good enough yet: %s"
+msgstr "Noch nicht gut genug: %s"
+
+msgid "press a few more keys."
+msgstr "drücke noch ein paar Tasten."
+
+msgid "Offset %+.1f cm sideways, %+.1f cm depth, %+.1f cm height, %+.1f degrees"
+msgstr "Verschiebung %+.1f cm seitlich, %+.1f cm Tiefe, %+.1f cm Höhe, %+.1f Grad"
+
+msgid "Waiting for you: %s"
+msgstr "Wartet auf dich: %s"
+
+msgid "Play the first note to begin"
+msgstr "Spiel die erste Note, um zu beginnen"
+
+msgid "Paused: middle pedal or Resume"
+msgstr "Pausiert: mittleres Pedal oder Weiter"
+
+msgid "%s / %s  ·  tempo %d%%  ·  %s  ·  %s"
+msgstr "%s / %s  ·  Tempo %d%%  ·  %s  ·  %s"
+
+msgid "%s  ·  %s  ·  tempo %d%%  ·  %s"
+msgstr "%s  ·  %s  ·  Tempo %d%%  ·  %s"
+
+msgid "wait"
+msgstr "Warten"
+
+msgid "Passthrough active: %s"
+msgstr "Passthrough aktiv: %s"
+
+msgid "MIDI inputs (Godot): %s"
+msgstr "MIDI-Eingänge (Godot): %s"
+
+msgid "none"
+msgstr "keine"
+
+msgid "Songs: %d   Calibration: %s"
+msgstr "Lieder: %d   Kalibrierung: %s"
+
+msgid "Refresh rate: %.0f Hz, available to apps: %s"
+msgstr "Bildrate: %.0f Hz, für Apps verfügbar: %s"
+
+msgid "3 points, fit 2.1 mm, width 121.7 cm. A few more keys spread out will be more accurate."
+msgstr "3 Punkte, Abweichung 2,1 mm, Breite 121,7 cm. Ein paar weitere verteilte Tasten machen es genauer."
+
+msgid "Missed: %s"
+msgstr "Verpasst: %s"
+
+msgid "Wrong: %s"
+msgstr "Falsch: %s"
+
+msgid " (meant %s)"
+msgstr " (gemeint %s)"
+
+msgid "Perfect"
+msgstr "Perfekt"
+
+msgid "Hit, %d ms early"
+msgstr "Getroffen, %d ms zu früh"
+
+msgid "Hit, %d ms late"
+msgstr "Getroffen, %d ms zu spät"
+
+msgid "Hit"
+msgstr "Getroffen"
+
+msgid "REPORT  %s"
+msgstr "BERICHT  %s"
+
+msgid "%s  |  tempo %d%%  |  %s  |  hand: %s"
+msgstr "%s  |  Tempo %d%%  |  %s  |  Hand: %s"
+
+msgid "left"
+msgstr "links"
+
+msgid "right"
+msgstr "rechts"
+
+msgid "both"
+msgstr "beide"
+
+msgid "No notes played yet."
+msgstr "Noch keine Noten gespielt."
+
+msgid "Notes hit: %d of %d (%.0f%%)   missed: %d   wrong keys: %d"
+msgstr "Noten getroffen: %d von %d (%.0f%%)   verpasst: %d   falsche Tasten: %d"
+
+msgid "Accuracy (hits / all key presses): %.0f%%   longest streak: %d"
+msgstr "Genauigkeit (Treffer / alle Anschläge): %.0f%%   längste Serie: %d"
+
+msgid "left hand %.0f%%"
+msgstr "linke Hand %.0f%%"
+
+msgid "right hand %.0f%%"
+msgstr "rechte Hand %.0f%%"
+
+msgid "white keys %.0f%%"
+msgstr "weiße Tasten %.0f%%"
+
+msgid "black keys %.0f%%"
+msgstr "schwarze Tasten %.0f%%"
+
+msgid "Your %s is weaker (%.0f%% against %.0f%%). Practise that hand on its own with the Hands option, in wait mode."
+msgstr "Die %s ist schwächer (%.0f%% gegenüber %.0f%%). Übe diese Hand einzeln mit der Auswahl Hände, im Wartemodus."
+
+msgid "Black keys (sharps and flats) go less well than white ones. Check the key signature before you start."
+msgstr "Schwarze Tasten (Kreuze und B) klappen schlechter als weiße. Schau vorher, welche Vorzeichen das Stück hat."
+
+msgid "%s instead of %s"
+msgstr "%s statt %s"
+
+msgid "You often play %s. Practise that spot slowly."
+msgstr "Du spielst oft %s. Übe diese Stelle langsam."
+
+msgid "Many wrong keys (%d). Turn on wait mode and lower the tempo; speed comes later."
+msgstr "Viele falsche Tasten (%d). Schalte den Wartemodus ein und senke das Tempo; Geschwindigkeit kommt später."
+
+msgid "Timing: average %+d ms (%s), spread %d ms, %.0f%% within %d ms"
+msgstr "Timing: im Schnitt %+d ms (%s), Streuung %d ms, %.0f%% innerhalb von %d ms"
+
+msgid "late"
+msgstr "zu spät"
+
+msgid "early"
+msgstr "zu früh"
+
+msgid "%+d ms on average, spread %d ms"
+msgstr "%+d ms im Schnitt, Streuung %d ms"
+
+msgid "You play %d ms late on average. Look a little further ahead at the falling notes."
+msgstr "Du spielst im Schnitt %d ms zu spät. Schau bei den fallenden Noten etwas weiter voraus."
+
+msgid "You play %d ms early on average. Wait until the bar really touches the key."
+msgstr "Du spielst im Schnitt %d ms zu früh. Warte, bis der Balken die Taste wirklich berührt."
+
+msgid "Your timing is uneven (spread %d ms). Try a lower tempo."
+msgstr "Dein Timing ist ungleichmäßig (Streuung %d ms). Probiere ein langsameres Tempo."
+
+msgid "Long notes held: %.0f%% of their length on average (%d notes)"
+msgstr "Lange Noten gehalten: im Schnitt %.0f%% der Länge (%d Noten)"
+
+msgid "You release long notes too early (%.0f%% of their length on average). Hold them until the bar is gone."
+msgstr "Lange Noten lässt du zu früh los (im Schnitt %.0f%% der Länge). Halte sie, bis der Balken weg ist."
+
+msgid "Velocity: average %d (%d in the file)"
+msgstr "Anschlag: im Schnitt %d (in der Datei %d)"
+
+msgid "Following the dynamics (loud/soft correlation with the file): %.2f"
+msgstr "Dynamik (Übereinstimmung laut/leise mit der Datei): %.2f"
+
+msgid "You don't follow the dynamics much yet: play the pale bars softer and the bright ones louder."
+msgstr "Du folgst der Dynamik noch wenig: Spiel die blassen Balken leiser und die kräftigen lauter."
+
+msgid "You play much louder than the piece indicates."
+msgstr "Du spielst deutlich lauter, als das Stück vorgibt."
+
+msgid "You play much softer than the piece indicates."
+msgstr "Du spielst deutlich leiser, als das Stück vorgibt."
+
+msgid "Pedal: %d of %d changes on time (within 0.5 s)"
+msgstr "Pedal: %d von %d Wechseln rechtzeitig (innerhalb von 0,5 s)"
+
+msgid "The pedal changes %d times in this piece; you made %d on time. Lift the pedal when a new chord starts."
+msgstr "Das Pedal wechselt in diesem Stück %d-mal; %d davon hast du rechtzeitig gemacht. Heb das Pedal, wenn ein neuer Akkord beginnt."
+
+msgid "Pedal: used %d times; the file has no pedal markings"
+msgstr "Pedal: %d-mal benutzt; die Datei gibt kein Pedal vor"
+
+msgid "This file has no pedal markings, but you used it a lot. Try it without for a clearer sound."
+msgstr "Diese Datei gibt kein Pedal vor, aber du hast es oft benutzt. Probiere es ohne, dann klingt es klarer."
+
+msgid "Practise separately: %s. Rewind with the -5 s button."
+msgstr "Übe einzeln: %s. Spule mit der Taste -5 s zurück."
+
+msgid "Excellent! Turn off wait mode and play along in tempo."
+msgstr "Ausgezeichnet! Schalte den Wartemodus aus und spiel im Tempo mit."
+
+msgid "Excellent! Raise the tempo one step."
+msgstr "Ausgezeichnet! Erhöhe das Tempo um eine Stufe."
+
+msgid "Excellent playing at full tempo!"
+msgstr "Ausgezeichnet gespielt, in vollem Tempo!"
+
+msgid "Good work. Play it again and see if your streak gets longer."
+msgstr "Gut gemacht. Spiel es noch einmal und schau, ob deine Serie länger wird."
+
+msgid "By part: %s"
+msgstr "Im Einzelnen: %s"
+
+msgid "Most often confused: %s"
+msgstr "Am häufigsten verwechselt: %s"
+
+msgid "Hardest passages: %s"
+msgstr "Schwierigste Stellen: %s"
+
+msgid "TIPS"
+msgstr "TIPPS"
+
+msgid "Two keys at once: both points ignored. Press one key at a time."
+msgstr "Zwei Tasten gleichzeitig: beide Punkte ignoriert. Drücke immer nur eine Taste."
+
+msgid "Point %s is %.0f cm off from where it was expected and was ignored."
+msgstr "Punkt %s liegt %.0f cm neben der erwarteten Stelle und wurde ignoriert."
+
+msgid "Press a white key at the far left with the yellow dot, close to the front edge."
+msgstr "Drücke mit der gelben Kugel ganz links auf eine weiße Taste, nahe der Vorderkante."
+
+msgid "%d point(s). %s"
+msgstr "%d Punkt(e). %s"
+
+msgid "Press another key, far from the last one."
+msgstr "Drücke noch eine Taste, weit weg von der letzten."
+
+msgid "%d points, fit %.1f mm, width %.1f cm (scale %.3f). A few more keys spread out will be more accurate; trigger = done."
+msgstr "%d Punkte, Abweichung %.1f mm, Breite %.1f cm (Maßstab %.3f). Ein paar weitere verteilte Tasten machen es genauer; Trigger = fertig."
+
+msgid "Points are too close together (%.0f cm). Also press a key far over on the other side."
+msgstr "Die Punkte liegen zu dicht beieinander (%.0f cm). Drücke auch eine Taste weit auf der anderen Seite."
+
+msgid "The width is off (scale %.2f). Press exactly with the yellow dot, one key at a time."
+msgstr "Die Breite stimmt nicht (Maßstab %.2f). Drücke genau mit der gelben Kugel, eine Taste nach der anderen."
+
+msgid "Points don't fit one line well (%.0f mm). Press a few more keys."
+msgstr "Die Punkte passen schlecht auf eine Linie (%.0f mm). Drücke noch ein paar Tasten."
+
+msgid "Can't determine the direction."
+msgstr "Die Richtung lässt sich nicht bestimmen."
+
+msgid "cannot read the file"
+msgstr "Datei kann nicht gelesen werden"
+
+msgid "not a MIDI file (MThd missing)"
+msgstr "keine MIDI-Datei (MThd fehlt)"
+
+msgid "no notes found"
+msgstr "keine Noten gefunden"
+
+msgid "MIDI format %d is not supported"
+msgstr "MIDI-Format %d wird nicht unterstützt"
+
+msgid "Audio driver: %s (ALSA MIDI needs ALSA or PulseAudio)"
+msgstr "Audiotreiber: %s (ALSA-MIDI braucht ALSA oder PulseAudio)"
+
+msgid "OpenXR: interface not found"
+msgstr "OpenXR: Schnittstelle nicht gefunden"
+
+msgid "OpenXR initialised: %s"
+msgstr "OpenXR initialisiert: %s"
+
+msgid "ALPHA_BLEND (passthrough) available: %s"
+msgstr "ALPHA_BLEND (Passthrough) verfügbar: %s"
+
+msgid "Refresh rate: %.0f Hz (available: %s)"
+msgstr "Bildrate: %.0f Hz (verfügbar: %s)"
+
+msgid "Hand tracking supported: %s"
+msgstr "Handtracking unterstützt: %s"
+
+# Name of the key between A and C: "H" in German, Polish, Czech and the Nordic languages; otherwise "B".
+msgid "B"
+msgstr "H"
+
+# The name of this language, in the language itself.
+msgid "English"
+msgstr "Deutsch"

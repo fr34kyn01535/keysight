@@ -4,24 +4,24 @@ build/
 *.arm64
 *.x86_64
 *.translation
-# Logs en diagnose
+# Logs and diagnostics
 *.log
-*diagnose*.txt
-rapporten/
-# Eigen liedjes van de gebruiker (niet meeleveren)
-step2-leren/eigen-liedjes/
-songs-eigen/
-# Archief van de bron
+*diagnostics*.txt
+reports/
+# The user's own songs (not shipped)
+step2-learn/own-songs/
+songs-own/
+# Source archive
 *.zip
 
 
-# Ruwe headset-screenshots: pas publiceren na keuze door de gebruiker
+# Raw headset screenshots: publish only after the user has picked them
 docs/headset-raw/
 
-# Concepten
+# Drafts
 reddit-post.md
 reddit-vibecoding.md
 reddit-update.md
 
-# Arcturus Vision preview SDK (mogelijk onder geheimhouding; niet publiceren)
+# Arcturus Vision preview SDK (possibly under NDA; do not publish)
 arcturus-sdk/

@@ -1,24 +1,24 @@
 class_name MidiSong
 extends RefCounted
-## Leest een Standard MIDI File (.mid, format 0 en 1) en zet hem om naar
-## noten in seconden, klaar om te oefenen.
+## Reads a Standard MIDI File (.mid, format 0 and 1) and converts it to
+## notes in seconds, ready to practise.
 ##
-## Elke noot is een Dictionary:
+## Every note is a Dictionary:
 ##   pitch (int), start (float s), end (float s), vel (int), track (int),
-##   channel (int), hand (0 = links, 1 = rechts)
-## Pedaal: `pedal` is een lijst [tijd_s, ingedrukt_bool] (CC64, drempel 64).
+##   channel (int), hand (0 = left, 1 = right)
+## Pedal: `pedal` is a list of [time_s, pressed_bool] (CC64, threshold 64).
 
 var title := ""
 var path := ""
-var notes: Array[Dictionary] = []   # gesorteerd op start, dan toonhoogte
+var notes: Array[Dictionary] = []   # sorted by start, then pitch
 var pedal: Array = []                # [[t, down], ...]
 var duration := 0.0
 var error := ""
 var track_count := 0
-var hand_rule := ""                  # hoe linker/rechterhand is bepaald
-# Voor de partituur (alleen gelezen door de score-laag):
-var time_sig := Vector2i(4, 4)       # uit FF 58, standaard 4/4
-var key_sig := -99                   # FF 59: aantal kruizen (+) of mollen (-); -99 = onbekend
+var hand_rule := ""                  # how left/right hand was determined
+# For the score (only read by the score layer):
+var time_sig := Vector2i(4, 4)       # from FF 58, default 4/4
+var key_sig := -99                   # FF 59: number of sharps (+) or flats (-); -99 = unknown
 var key_minor := false
 var last_tick := 0
 
@@ -32,12 +32,12 @@ static func load_file(file_path: String) -> MidiSong:
 	var s := MidiSong.new()
 	s.path = file_path
 	s.title = file_path.get_file().get_basename()
-	# Voorvoegsel "01 " (sorteernummer) niet tonen.
+	# Don't show the "01 " prefix (sort number).
 	var rx := RegEx.create_from_string("^\\d+\\s+")
 	s.title = rx.sub(s.title, "")
 	var bytes := FileAccess.get_file_as_bytes(file_path)
 	if bytes.is_empty():
-		s.error = "kan bestand niet lezen"
+		s.error = "cannot read the file"
 		return s
 	s.parse(bytes)
 	return s
@@ -45,14 +45,14 @@ static func load_file(file_path: String) -> MidiSong:
 
 func parse(b: PackedByteArray) -> void:
 	if b.size() < 14 or b.slice(0, 4).get_string_from_ascii() != "MThd":
-		error = "geen MIDI-bestand (MThd ontbreekt)"
+		error = "not a MIDI file (MThd missing)"
 		return
 	var hlen := _u32(b, 4)
 	var fmt := _u16(b, 8)
 	var ntrk := _u16(b, 10)
 	var div := _u16(b, 12)
 	if fmt > 1:
-		error = "MIDI-format %d wordt niet ondersteund" % fmt
+		error = tr("MIDI format %d is not supported") % fmt
 		return
 	if div & 0x8000:
 		var fps_code := 256 - ((div >> 8) & 0xFF)
@@ -120,7 +120,7 @@ func _parse_track(b: PackedByteArray, pos: int, end: int, track: int, out: Array
 		else:
 			status = running
 		if status == 0:
-			break   # kapot bestand
+			break   # broken file
 		var kind := status & 0xF0
 		var n_data := 1 if (kind == 0xC0 or kind == 0xD0) else 2
 		if d_pos + n_data > end:
@@ -150,10 +150,10 @@ func ticks_to_seconds(tick: int) -> float:
 
 func _build_notes(events: Array) -> void:
 	events.sort_custom(func(a, c): return a[0] < c[0] if a[0] != c[0] else a[1] < c[1])
-	var open := {}   # "track:chan:pitch" -> Array van open noten
+	var open := {}   # "track:chan:pitch" -> Array of open notes
 	var last_tick := 0
 	var pedal_down := false
-	var track_notes := {}   # track -> aantal
+	var track_notes := {}   # track -> count
 	var chan_set := {}
 	for e in events:
 		var tick: int = e[0]
@@ -169,7 +169,7 @@ func _build_notes(events: Array) -> void:
 				pedal.append([ticks_to_seconds(tick), down])
 			continue
 		if ch == 9:
-			continue   # drumkanaal (10) overslaan
+			continue   # skip the drum channel (10)
 		var pitch: int = e[3]
 		var vel: int = e[4]
 		var key := "%d:%d:%d" % [track, ch, pitch]
@@ -191,19 +191,19 @@ func _build_notes(events: Array) -> void:
 			n["end_tick"] = last_tick
 		n["start"] = ticks_to_seconds(n["start_tick"])
 		n["end"] = maxf(ticks_to_seconds(n["end_tick"]), n["start"] + 0.05)
-		# start_tick/end_tick blijven bewaard voor de partituur.
+		# start_tick/end_tick are kept for the score.
 	notes.sort_custom(func(a, c): return a["start"] < c["start"] if not is_equal_approx(a["start"], c["start"]) else a["pitch"] < c["pitch"])
 	_assign_hands(track_notes)
 	self.last_tick = last_tick
 	for n in notes:
 		duration = maxf(duration, n["end"])
 	if notes.is_empty():
-		error = "geen noten gevonden"
+		error = "no notes found"
 
 
-## Linker- of rechterhand bepalen. Twee of meer sporen met noten: het spoor
-## met de hoogste gemiddelde toonhoogte is de rechterhand. Eén spoor: per
-## akkoord splitsen rond de centrale C (noot < 60 = links).
+## Determines left or right hand. Two or more tracks with notes: the track
+## with the highest average pitch is the right hand. One track: split
+## per chord around middle C (note < 60 = left).
 func _assign_hands(track_notes: Dictionary) -> void:
 	if track_notes.size() >= 2:
 		var avg := {}
@@ -222,18 +222,18 @@ func _assign_hands(track_notes: Dictionary) -> void:
 				n["hand"] = 1
 			else:
 				n["hand"] = 1 if avg[n["track"]] >= 64.0 else 0
-		hand_rule = "per spoor (%d sporen)" % track_notes.size()
+		hand_rule = "per track (%d tracks)" % track_notes.size()
 	else:
 		for n in notes:
 			n["hand"] = 0 if n["pitch"] < 60 else 1
-		hand_rule = "split op centrale C"
+		hand_rule = "split at middle C"
 
 
 func ticks_per_quarter() -> int:
 	return _division
 
 
-## Seconden -> tick (omgekeerd van ticks_to_seconds), voor de partituurcursor.
+## Seconds -> tick (inverse of ticks_to_seconds), for the score cursor.
 func seconds_to_ticks(sec: float) -> float:
 	if _smpte_tpf > 0:
 		return sec * _smpte_fps * _smpte_tpf
