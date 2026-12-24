@@ -364,7 +364,7 @@ func _refresh_song_list() -> void:
 	var list := []
 	for i in songs.size():
 		var m: Dictionary = song_meta[i]
-		var best: float = scores.get_value("best", songs[i].get_file(), -1.0)
+		var best: float = scores.get_value("best", _score_key(i), -1.0)
 		list.append({"title": m["title"], "dur": PracticeSession._mmss(m["dur"]),
 			"best": ("%d%%" % roundi(best)) if best >= 0 else "", "category": m["category"]})
 	ui.set_songs(list, category)
@@ -379,6 +379,50 @@ func _step_song(step: int) -> void:
 			break
 	_select_song(i)
 	_start_preview()
+
+
+## Arcade and classic are only presets: they set these options, and each option
+## can still be changed on its own.
+const GAMES := {
+	"arcade": {"view": 0, "look": {"glow": true, "beams": true, "sparks": true},
+		"mods": true, "parts": {"streak": true, "points": true, "bonus": true}},
+	"classic": {"view": 2, "look": {"glow": true, "beams": true, "sparks": false},
+		"mods": false, "parts": {"streak": true, "points": false, "bonus": false}},
+}
+var allow_mods := true
+var show_parts := {"streak": true, "points": false, "bonus": false}
+var level := SongVariant.FULL
+var length := SongVariant.NORMAL
+
+
+func _mod(m: String) -> bool:
+	return allow_mods and mods.get(m, false)
+
+
+func _set_game(id: String) -> void:
+	var g: Dictionary = GAMES[id]
+	view_mode = g["view"]
+	for k: String in g["look"]:
+		_set_look(k, g["look"][k])
+	allow_mods = g["mods"]
+	show_parts = g["parts"].duplicate()
+	highway.fading = _mod("fading")
+
+
+## The preset the options match right now, or "".
+func _game() -> String:
+	for id: String in GAMES:
+		var g: Dictionary = GAMES[id]
+		if view_mode == g["view"] and allow_mods == g["mods"] and show_parts == g["parts"] \
+				and g["look"].keys().all(func(k: String) -> bool: return highway.get(k) == g["look"][k]):
+			return id
+	return ""
+
+
+## Every level and length has its own best score.
+func _score_key(i: int) -> String:
+	var key := songs[i].get_file()
+	return key if level == SongVariant.FULL and length == SongVariant.NORMAL else "%s#%d%d" % [key, level, length]
 
 
 func _set_look(key: String, value: Variant) -> void:
@@ -447,6 +491,7 @@ func _select_song(i: int) -> void:
 	var s := MidiSong.load_file(songs[song_index])
 	if s.error != "":
 		_log("[song] %s: %s" % [songs[song_index].get_file(), s.error])
+	SongVariant.apply(s, level, length, session.practice_hand)
 	session.load_song(s)
 	highway.set_notes(session.notes)
 	score_model = ScoreModel.new()
@@ -503,7 +548,7 @@ func _play_other_hand() -> void:
 		if _app_notes[i][1] <= session.t:
 			piano.note_off(_app_notes[i][0])
 			_app_notes.remove_at(i)
-	if not mods.get("accompany", false) or not session.playing:
+	if not _mod("accompany") or not session.playing:
 		return
 	var i := session.cursor()
 	while i < session.notes.size() and session.notes[i]["start"] <= session.t:
@@ -564,6 +609,7 @@ func _on_devices_changed(devices: PackedStringArray) -> void:
 
 
 var key_nav: KeyNav
+var _mouse_note := -1
 var _pause_keys_free := false     # the song doesn't use the two lowest white keys
 var _pause_keys_down := {}
 var _paused_by_keys := false
@@ -599,9 +645,13 @@ func _on_note_on(note: int, vel: int, _ch: int) -> void:
 	match r["kind"]:
 		"hit":
 			keyboard.set_key(note, true, vel, COLOR_OK)
-			highway.burst(note, session.notes[session._active_hits[note]]["hand"], vel)
+			highway.burst(note, session.notes[session._active_hits[note]]["hand"], vel, 1.0 + 0.2 * session.mult if show_parts["bonus"] else 1.0)
+			if show_parts["streak"] and highway.sparks and session.streak in [25, 50, 100, 200, 500]:
+				highway.celebrate()
+			_update_hud()
 		"wrong":
 			keyboard.set_key(note, true, vel, COLOR_BAD)
+			_update_hud()
 		_:
 			keyboard.set_key(note, true, vel)
 
@@ -667,8 +717,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb:
 			var hit := screen.ray_hit(camera.project_ray_origin(mb.position), camera.project_ray_normal(mb.position))
-			if not hit.is_empty():
+			if not hit.is_empty() and _mouse_note < 0:
 				screen.pointer_button(hit["px"], mb.pressed, mb.button_index)
+			elif mb.button_index == MOUSE_BUTTON_LEFT:
+				# Without a piano: press the keys with the mouse.
+				if _mouse_note >= 0:
+					_demo_send(_mouse_note, 0, false)
+				_mouse_note = keyboard.note_at(camera.project_ray_origin(mb.position), camera.project_ray_normal(mb.position)) if mb.pressed else -1
+				if _mouse_note >= 0:
+					_demo_send(_mouse_note, 80, true)
 			return
 	var k := event as InputEventKey
 	if k == null or not k.pressed or (k.echo and not k.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]):
@@ -726,7 +783,24 @@ func _on_ui(id: String, arg: Variant) -> void:
 			_stop_preview()
 		"start": _start_lesson()
 		"mode": session.set_wait_mode(bool(arg))
-		"hand": session.set_practice_hand(int(arg))
+		"hand":
+			session.set_practice_hand(int(arg))
+			if level == SongVariant.EASY:   # one hand only: which one may have changed
+				_select_song(song_index)
+		"game":
+			_set_game(arg)
+			_layout_screen()
+			_set_state(ui_state)
+			_show_look()
+		"part": show_parts[arg] = not show_parts[arg]
+		"allow_mods":
+			allow_mods = not allow_mods
+			highway.fading = _mod("fading")
+		"level", "length":
+			set(id, int(arg))
+			_refresh_song_list()
+			_select_song(song_index)
+			_start_preview()
 		"lang": _set_language(Languages.next(TranslationServer.get_locale()))
 		"view":
 			view_mode = int(arg)
@@ -759,7 +833,7 @@ func _on_ui(id: String, arg: Variant) -> void:
 		"volume": piano.volume += float(arg)
 		"mod":
 			mods[arg] = not mods.get(arg, false)
-			highway.fading = mods.get("fading", false)
+			highway.fading = _mod("fading")
 			_stop_app_notes()
 		"hz": _next_refresh_rate()
 		"diag":
@@ -795,6 +869,7 @@ func _refresh_options() -> void:
 		"sound": piano.enabled and piano.available(), "sound_disabled": not piano.available(),
 		"bpm": session.song.bpm() if session.song else 120.0,
 		"look": _look(),
+		"game": _game(), "allow_mods": allow_mods, "parts": show_parts, "level": level, "length": length,
 		"preview": preview_on, "mods": mods, "volume": piano.volume,
 		"hz_text": _hz_text(),
 		"hz_disabled": not xr_active,
@@ -1080,14 +1155,14 @@ func _process(delta: float) -> void:
 		_demo_step()
 	if ui_state == "lesson":
 		session.update(delta)
-		if mods.get("strict", false) and session.wrong + session.missed > 0 and not session.done:
+		if _mod("strict") and session.wrong + session.missed > 0 and not session.done:
 			_log("[lesson] mistake: back to the start")
 			_start_lesson()
 		_play_other_hand()
 		if view_mode != 0 and session.song:
 			ui.score.set_cursor(score_model.pos16(session.song.seconds_to_ticks(session.t)))
 		var hints := highway.update_view(session.t, session.cursor())
-		if mods.get("no_hints", false):
+		if _mod("no_hints"):
 			hints.clear()
 		for n in _hint_notes.keys():
 			if not hints.has(n):
@@ -1208,6 +1283,7 @@ func _update_hud(force := false) -> void:
 		"feedback": fb,
 		"feedback_color": col,
 		"playing": s.playing,
+		"streak": s.streak, "mult": s.mult, "meter": s.bonus_meter(), "points": s.points,
 	})
 
 
@@ -1220,14 +1296,14 @@ func _on_finished(rep: String) -> void:
 	var acc: float = session.summary.get("acc", 0.0)
 	var scores := ConfigFile.new()
 	scores.load(SCORES_FILE)
-	var key := songs[song_index].get_file()
+	var key := _score_key(song_index)
 	if acc > float(scores.get_value("best", key, -1.0)):
 		scores.set_value("best", key, acc)
 		scores.save(SCORES_FILE)
 		_refresh_song_list()
 		ui.set_selected(song_index, session.song.title, _song_info)
 	keyboard.clear_hints()
-	if mods.get("loop", false):
+	if _mod("loop"):
 		_start_lesson()
 		return
 	ui.show_results(session.summary)
@@ -1290,6 +1366,11 @@ func _save_settings() -> void:
 		cfg.set_value("look", k, look[k])
 	for m in MODIFIERS:
 		cfg.set_value("modifiers", m, mods.get(m, false))
+	cfg.set_value("game", "modifiers", allow_mods)
+	for k: String in show_parts:
+		cfg.set_value("game", k, show_parts[k])
+	cfg.set_value("game", "level", level)
+	cfg.set_value("game", "length", length)
 	cfg.set_value("view", "language", _language)
 	cfg.set_value("view", "hz", _wanted_rate)
 	cfg.set_value("view", "mode", view_mode)
@@ -1301,6 +1382,7 @@ func _save_settings() -> void:
 func _load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_FILE) != OK:
+		_set_game("classic")
 		return
 	var wanted: String = cfg.get_value("practice", "song", "")
 	for i in songs.size():
@@ -1324,7 +1406,12 @@ func _load_settings() -> void:
 	ui.show_category(category)
 	for m in MODIFIERS:
 		mods[m] = cfg.get_value("modifiers", m, false)
-	highway.fading = mods["fading"]
+	allow_mods = cfg.get_value("game", "modifiers", true)
+	for k: String in show_parts:
+		show_parts[k] = cfg.get_value("game", k, show_parts[k])
+	level = clampi(cfg.get_value("game", "level", SongVariant.FULL), 0, 2)
+	length = clampi(cfg.get_value("game", "length", SongVariant.NORMAL), 0, 2)
+	highway.fading = _mod("fading")
 	_wanted_rate = cfg.get_value("view", "hz", 0.0)
 	view_mode = clampi(cfg.get_value("view", "mode", 2), 0, 2)
 	screen_dy = cfg.get_value("view", "screen_dy", 0.0)

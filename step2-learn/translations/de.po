@@ -567,3 +567,78 @@ msgstr "LIED"
 
 msgid "MENU"
 msgstr "MENÜ"
+
+msgid "Arcade"
+msgstr "Arcade"
+
+msgid "Classic"
+msgstr "Klassik"
+
+msgid "LEVEL"
+msgstr "STUFE"
+
+msgid "LENGTH"
+msgstr "LÄNGE"
+
+msgid "Easy"
+msgstr "Leicht"
+
+msgid "Medium"
+msgstr "Mittel"
+
+msgid "Full"
+msgstr "Voll"
+
+msgid "Short"
+msgstr "Kurz"
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Long"
+msgstr "Lang"
+
+msgid "Points, bonus and sparks, no sheet music"
+msgstr "Punkte, Bonus und Funken, ohne Notenblatt"
+
+msgid "Sheet music, calm, no modifiers"
+msgstr "Notenblatt, ruhig, ohne Modifikatoren"
+
+msgid "Your own mix (see Look and Options)"
+msgstr "Eigene Mischung (siehe Aussehen und Optionen)"
+
+msgid "GAME"
+msgstr "SPIEL"
+
+msgid "Allow modifiers"
+msgstr "Mit Modifikatoren"
+
+msgid "Notes in a row"
+msgstr "Fehlerfreie Noten"
+
+msgid "Points"
+msgstr "Punkte"
+
+msgid "Bonus meter"
+msgstr "Bonusanzeige"
+
+msgid "Modifiers are off"
+msgstr "Modifikatoren sind aus"
+
+msgid "Switch on \"Allow modifiers\" in the options, or choose Arcade."
+msgstr "Schalte \"Mit Modifikatoren\" in den Optionen ein oder wähle Arcade."
+
+msgid "notes without a mistake"
+msgstr "Noten ohne Fehler"
+
+msgid "bonus"
+msgstr "Bonus"
+
+msgid "NO MISTAKE"
+msgstr "FEHLERFREI"
+
+msgid "POINTS"
+msgstr "PUNKTE"
+
+msgid "BONUS"
+msgstr "BONUS"

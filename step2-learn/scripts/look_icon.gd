@@ -2,7 +2,7 @@ class_name LookIcon
 extends Control
 ## Small drawings for the "Look" tab: a picture says more than "Falling".
 
-var kind := ""      # "view", "style", "palette" or "mod"
+var kind := ""      # "view", "style", "palette", "mod" or "game"
 var index := 0
 
 const INK := Color(0.92, 0.94, 0.98)
@@ -25,6 +25,7 @@ func _draw() -> void:
 		"style": _draw_note(Rect2(size.x * 0.2, size.y * 0.24, size.x * 0.6, size.y * 0.52), NoteHighway.PALETTES[NoteHighway.palette][1], index)
 		"palette": _draw_palette()
 		"mod": _draw_modifier()
+		"game": _draw_game()
 
 
 func _keys(y: float, h: float, lit := -1) -> void:
@@ -40,6 +41,28 @@ func _arrow(c: Vector2, r: float, from: float, to: float, col: Color) -> void:
 	var along := Vector2.from_angle(to + PI / 2.0)
 	var out := Vector2.from_angle(to)
 	draw_colored_polygon([tip + along * 15.0, tip + out * 12.0, tip - out * 12.0], col)
+
+
+func _draw_game() -> void:
+	var pair: Array = NoteHighway.PALETTES[NoteHighway.palette]
+	var w := size.x
+	var h := size.y
+	if index == 0:   # falling notes, sparks and a bonus
+		for n: Array in [[0.16, 0.05, 0.4, 0], [0.30, 0.3, 0.55, 0], [0.48, 0.1, 0.35, 1]]:
+			draw_rect(Rect2(w * n[0], h * n[1], w * 0.08, h * n[2]), pair[n[3]])
+		var hit := Vector2(w * 0.34, h * 0.86)
+		for i in 9:
+			var dir := Vector2.from_angle(-PI * (0.08 + i * 0.105))
+			draw_line(hit + dir * 9.0, hit + dir * (17.0 + 7.0 * (i % 2)), AppUI.AMBER, 3.0, true)
+		draw_string(ThemeDB.fallback_font if get_theme_default_font() == null else get_theme_default_font(), Vector2(w * 0.66, h * 0.66), "x8", HORIZONTAL_ALIGNMENT_LEFT, -1, 44, AppUI.AMBER)
+	else:            # a line of music
+		var gap := (h - 26.0) / 4.0
+		for i in 5:
+			draw_line(Vector2(12, 13 + i * gap), Vector2(w - 12, 13 + i * gap), Color(INK, 0.55), 1.5)
+		for n: Array in [[0.18, 3.0], [0.34, 2.0], [0.5, 1.5], [0.62, 2.5], [0.82, 3.5]]:
+			var p := Vector2(w * n[0], 13 + n[1] * gap)
+			draw_circle(p, 5.5, INK)
+			draw_line(p + Vector2(4.5, 0), p + Vector2(4.5, -gap * 2.0), INK, 2.0)
 
 
 func _draw_modifier() -> void:

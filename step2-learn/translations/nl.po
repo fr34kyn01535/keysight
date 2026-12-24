@@ -567,3 +567,78 @@ msgstr "LIEDJE"
 
 msgid "MENU"
 msgstr "MENU"
+
+msgid "Arcade"
+msgstr "Arcade"
+
+msgid "Classic"
+msgstr "Klassiek"
+
+msgid "LEVEL"
+msgstr "NIVEAU"
+
+msgid "LENGTH"
+msgstr "LENGTE"
+
+msgid "Easy"
+msgstr "Makkelijk"
+
+msgid "Medium"
+msgstr "Gemiddeld"
+
+msgid "Full"
+msgstr "Volledig"
+
+msgid "Short"
+msgstr "Kort"
+
+msgid "Normal"
+msgstr "Normaal"
+
+msgid "Long"
+msgstr "Lang"
+
+msgid "Points, bonus and sparks, no sheet music"
+msgstr "Punten, bonus en vonken, geen bladmuziek"
+
+msgid "Sheet music, calm, no modifiers"
+msgstr "Bladmuziek, rustig, geen modificaties"
+
+msgid "Your own mix (see Look and Options)"
+msgstr "Eigen mix (zie Uiterlijk en Opties)"
+
+msgid "GAME"
+msgstr "SPEL"
+
+msgid "Allow modifiers"
+msgstr "Modificaties toestaan"
+
+msgid "Notes in a row"
+msgstr "Foutloze noten"
+
+msgid "Points"
+msgstr "Punten"
+
+msgid "Bonus meter"
+msgstr "Bonusmeter"
+
+msgid "Modifiers are off"
+msgstr "Modificaties staan uit"
+
+msgid "Switch on \"Allow modifiers\" in the options, or choose Arcade."
+msgstr "Zet \"Modificaties toestaan\" aan in de opties, of kies Arcade."
+
+msgid "notes without a mistake"
+msgstr "noten zonder fout"
+
+msgid "bonus"
+msgstr "bonus"
+
+msgid "NO MISTAKE"
+msgstr "FOUTLOOS"
+
+msgid "POINTS"
+msgstr "PUNTEN"
+
+msgid "BONUS"
+msgstr "BONUS"

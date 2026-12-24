@@ -133,17 +133,23 @@ static func rainbow(pitch: int) -> Color:
 
 
 ## Sparks at a key; the harder you play, the more there are and the higher they fly.
-func burst(pitch: int, hand: int, velocity: int) -> void:
+func burst(pitch: int, hand: int, velocity: int, boost := 1.0) -> void:
 	if not sparks:
 		return
 	var force := clampf(velocity / 127.0, 0.1, 1.0)
 	var at := Vector3(keyboard.local_x(pitch), _base_y + 0.004, _plane_z + 0.006)
 	var col := hand_color(hand, false, pitch).lightened(0.25)
-	for i in int(6 + 16 * force):
+	for i in int((6 + 16 * force) * boost):
 		if _sparks.size() >= MAX_SPARKS:
 			_sparks.pop_front()
-		var speed := Vector3(randf_range(-0.10, 0.10), randf_range(0.12, 0.30) + 0.35 * force * randf(), randf_range(-0.02, 0.05))
+		var speed := Vector3(randf_range(-0.10, 0.10), (randf_range(0.12, 0.30) + 0.35 * force * randf()) * sqrt(boost), randf_range(-0.02, 0.05))
 		_sparks.append([at, speed, 0.0, randf_range(0.35, 0.8), col, randf_range(0.005, 0.012)])
+
+
+## Sparks along the whole keyboard, for a milestone.
+func celebrate() -> void:
+	for i in 24:
+		burst(24 + i * 3 + randi_range(0, 2), i % 2, 110, 0.45)
 
 
 func _process(delta: float) -> void:

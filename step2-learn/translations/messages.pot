@@ -568,3 +568,78 @@ msgstr ""
 
 msgid "MENU"
 msgstr ""
+
+msgid "Arcade"
+msgstr ""
+
+msgid "Classic"
+msgstr ""
+
+msgid "LEVEL"
+msgstr ""
+
+msgid "LENGTH"
+msgstr ""
+
+msgid "Easy"
+msgstr ""
+
+msgid "Medium"
+msgstr ""
+
+msgid "Full"
+msgstr ""
+
+msgid "Short"
+msgstr ""
+
+msgid "Normal"
+msgstr ""
+
+msgid "Long"
+msgstr ""
+
+msgid "Points, bonus and sparks, no sheet music"
+msgstr ""
+
+msgid "Sheet music, calm, no modifiers"
+msgstr ""
+
+msgid "Your own mix (see Look and Options)"
+msgstr ""
+
+msgid "GAME"
+msgstr ""
+
+msgid "Allow modifiers"
+msgstr ""
+
+msgid "Notes in a row"
+msgstr ""
+
+msgid "Points"
+msgstr ""
+
+msgid "Bonus meter"
+msgstr ""
+
+msgid "Modifiers are off"
+msgstr ""
+
+msgid "Switch on \"Allow modifiers\" in the options, or choose Arcade."
+msgstr ""
+
+msgid "notes without a mistake"
+msgstr ""
+
+msgid "bonus"
+msgstr ""
+
+msgid "NO MISTAKE"
+msgstr ""
+
+msgid "POINTS"
+msgstr ""
+
+msgid "BONUS"
+msgstr ""

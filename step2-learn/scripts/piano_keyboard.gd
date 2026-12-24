@@ -86,6 +86,23 @@ func local_x(note: int) -> float:
 	return key_center_x(note) - total_width / 2.0
 
 
+## The key that a ray hits (world coordinates), or -1.
+func note_at(from: Vector3, dir: Vector3) -> int:
+	var o := to_local(from)
+	var d := global_transform.basis.inverse() * dir
+	for black: bool in [true, false]:   # black keys lie on top
+		var top := WHITE_HEIGHT + BLACK_HEIGHT if black else WHITE_HEIGHT
+		if absf(d.y) < 0.0001 or (top - o.y) / d.y <= 0.0:
+			continue
+		var p := o + d * ((top - o.y) / d.y)
+		if p.z < -WHITE_LENGTH or p.z > (-(WHITE_LENGTH - BLACK_LENGTH) if black else 0.0):
+			continue
+		for note in range(LOWEST_NOTE, HIGHEST_NOTE + 1):
+			if is_black(note) == black and absf(p.x - local_x(note)) <= key_width(note) / 2.0:
+				return note
+	return -1
+
+
 ## Top of a key in local Y.
 static func key_top_y(note: int) -> float:
 	return WHITE_HEIGHT + BLACK_HEIGHT if is_black(note) else WHITE_HEIGHT

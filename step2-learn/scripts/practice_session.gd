@@ -11,6 +11,8 @@ const CHORD_WINDOW := 0.040   # s: notes within 40 ms form one chord
 const LEAD_IN := 2.5          # s of song time before the first note
 const SECTION_LEN := 8.0      # s of song time per section in the report
 const PERFECT_MS := 50.0
+const MAX_MULT := 8
+const NOTES_PER_STEP := {1: 4, 2: 8, 4: 16}   # notes without a mistake until the bonus doubles
 
 
 var song: MidiSong
@@ -36,6 +38,9 @@ var wrong := 0
 var missed := 0
 var streak := 0
 var best_streak := 0
+var points := 0
+var mult := 1                 # bonus: x1, x2, x4, x8
+var _step := 0                # good notes since the bonus last changed
 var last_feedback := ""
 var last_kind := ""           # "hit", "wrong" or "missed": sets the colour, independent of the language
 var wrong_events: Array = []   # [t, played, intended(-1)]
@@ -91,6 +96,9 @@ func restart() -> void:
 	missed = 0
 	streak = 0
 	best_streak = 0
+	points = 0
+	mult = 1
+	_step = 0
 	last_feedback = ""
 	last_kind = ""
 	wrong_events.clear()
@@ -192,7 +200,7 @@ func update(dt: float) -> void:
 			if n["state"] == NoteHighway.PENDING:
 				n["state"] = NoteHighway.MISSED
 				missed += 1
-				streak = 0
+				_mistake()
 				last_kind = "missed"
 				last_feedback = tr("Missed: %s") % MidiMonitor.note_name(n["pitch"])
 			i += 1
@@ -251,7 +259,7 @@ func note_on(pitch: int, vel: int) -> Dictionary:
 				return {"kind": "repeat"}
 			j += 1
 		wrong += 1
-		streak = 0
+		_mistake()
 		var meant := _nearest_pending_pitch()
 		wrong_events.append([t, pitch, meant])
 		last_kind = "wrong"
@@ -266,6 +274,12 @@ func note_on(pitch: int, vel: int) -> Dictionary:
 	hits += 1
 	streak += 1
 	best_streak = maxi(best_streak, streak)
+	var good := wait_mode or absf(t - float(n["start"])) / speed * 1000.0 <= PERFECT_MS
+	points += (100 if good else 60) * mult
+	_step += 1
+	if mult < MAX_MULT and _step >= NOTES_PER_STEP[mult]:
+		mult *= 2
+		_step = 0
 	_active_hits[pitch] = best
 	var res := {"kind": "hit", "dt_ms": NAN}
 	last_kind = "hit"
@@ -282,6 +296,17 @@ func note_on(pitch: int, vel: int) -> Dictionary:
 	else:
 		last_feedback = tr("Hit")
 	return res
+
+
+func _mistake() -> void:
+	streak = 0
+	mult = maxi(1, mult / 2)
+	_step = 0
+
+
+## How far the bonus meter is filled (0-1).
+func bonus_meter() -> float:
+	return 1.0 if mult >= MAX_MULT else float(_step) / NOTES_PER_STEP[mult]
 
 
 func _matches_pending(pitch: int) -> bool:
@@ -377,7 +402,7 @@ func build_report() -> String:
 	var total := reached.size()
 	summary = {"title": title, "total": total, "hits": hits, "wrong": wrong, "missed": missed,
 		"acc": 0.0, "speed": speed, "wait": _used_wait, "hand": practice_hand,
-		"streak": best_streak, "timing": "", "hardest": "", "tips": [], "hands": {}}
+		"streak": best_streak, "points": points, "timing": "", "hardest": "", "tips": [], "hands": {}}
 	if total == 0:
 		L.append(tr("No notes played yet."))
 		return "\n".join(L)

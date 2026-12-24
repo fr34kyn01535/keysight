@@ -111,12 +111,15 @@ with files named `<MIDI note>_<velocity>.oga` replaces the built-in samples.
 |---|---|
 | Controller | Point at the panel and pull the trigger. The stick scrolls the song list. A/X start or pause, B/Y restart. |
 | Menu, middle | Categories and songs. Choosing a song plays its first 15 seconds (switch off with *Song preview*) |
-| Menu, right | The chosen song, *Hands* (both / left / right), *Mode* (wait / play along), *Start* |
+| Menu, right | The chosen song and how to play it: *Arcade* or *Classic*, *Level*, *Length*, *Hands* (both / left / right), *Mode* (wait / play along), *Start* |
+| *Arcade* / *Classic* | Presets for the options below. Arcade: falling notes only, all effects, points, bonus and modifiers. Classic: sheet music, no sparks, no points, no modifiers. Both show how many notes in a row you played without a mistake. |
+| *Level* | *Easy*: only the melody, one note at a time. *Medium*: melody and the lowest notes of the left hand, at most one per beat. *Full*: as written. |
+| *Length* | *Short*: about the first half. *Normal*. *Long*: twice in a row. Every level and length keeps its own best score. |
 | Menu, *Modifiers* | A picture for each; point at it to read what it does. *Practice speed* (30-150 % of the song's own tempo), *App plays the other hand* (when you practise one hand), *Fading notes* (they disappear before they reach the keys), *Don't light up the keys*, *Restart on a mistake*, *Repeat the song* |
 | Menu, *Look* | *View* (falling notes / score / both), colours per hand or per note name, note style (neon, solid, outline, glass), *Glow*, *Beams*, *Sparks* for every note you hit, *Random*. The chosen song falls for a moment to show the result. |
-| Menu, *Options* | *Sound* (built-in piano) and its volume, *Passthrough*, *Keys* (how visible the virtual keys are), *Calibrate*, *Adjust*, *Hz* (72 / 90 / 120), language, *Diagnostics* |
+| Menu, *Options* | *Sound* (built-in piano) and its volume, *Passthrough*, *Keys* (how visible the virtual keys are), *Calibrate*, *Adjust*, *Hz* (72 / 90 / 120), language, *Diagnostics*. Under *Game*: *Allow modifiers*, *Notes in a row*, *Points*, *Bonus meter* (x2, x4 and x8 after 4, 12 and 28 notes without a mistake; a mistake halves it) |
 | Piano only | Whole menu, with signs on the five lowest white keys: A and B previous / next song, C and D one button back / on (hold to repeat), E presses it. During a song the lowest A and B together pause it, then the same keys work again (not in songs that use these two keys). The middle pedal starts, pauses or restarts. |
-| Desktop (testing) | Mouse on the panel. Menu: arrow keys and Enter, Page up / down for the song. Lesson: Space, arrow keys (song/tempo), W, H, R, B (-5 s), K, P, Esc |
+| Desktop (testing) | Mouse on the panel, or click a key to play it. Menu: arrow keys and Enter, Page up / down for the song. Lesson: Space, arrow keys (song/tempo), W, H, R, B (-5 s), K, P, Esc |
 
 **Calibration:** press *Calibrate*, hold a controller and use the yellow dot to press real keys one
 at a time, near their front edge: first far left, then far right, then a few in the middle.

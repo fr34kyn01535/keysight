@@ -48,6 +48,10 @@ var _explain_title: Label
 var _explain_text: Label
 var _focus: Button            # chosen with the piano or the arrow keys
 var _ring: Panel
+var _allow_btn: Button
+var _part_btns := {}
+var _game_text: Label
+var _board: ComboBoard
 var _icons: Array[LookIcon] = []
 var _tabs := {}
 var _category_box: HFlowContainer
@@ -81,6 +85,10 @@ func _init() -> void:
 	score.position = Vector2(0, 128 + 12)
 	score.size = Vector2(W, H - 128 - 12)
 	add_child(score)
+	_board = ComboBoard.new(font_bold)
+	_board.position = Vector2(0, 128)
+	_board.size = Vector2(W, H - 128)
+	add_child(_board)
 	_ring = Panel.new()
 	_ring.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), 18, 0, Color.WHITE, 5))
 	_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -219,6 +227,13 @@ func _make_theme() -> Theme:
 	t.set_color("font_hover_color", "Primary", ACCENT_DARK)
 	t.set_font("font", "Primary", font_bold)
 	t.set_font_size("font_size", "Primary", 46)
+	t.set_type_variation("Small", "Button")
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		if t.has_stylebox(st, "Button"):
+			var small: StyleBoxFlat = t.get_stylebox(st, "Button").duplicate()
+			small.content_margin_left = 3
+			small.content_margin_right = 3
+			t.set_stylebox(st, "Small", small)
 	# Button with a drawing above its text
 	t.set_type_variation("Picture", "Button")
 	t.set_font_size("font_size", "Picture", 23)
@@ -393,14 +408,36 @@ func _build_menu() -> void:
 	var grow := _spacer(0)
 	grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_child(grow)
-	right.add_child(_label("HANDS", "Caption"))
-	right.add_child(_stretch(_segmented("hand", [[-1, "Both"], [0, "Left"], [1, "Right"]], {0: TEXT, 1: TEXT}), 68))
-	right.add_child(_label("MODE", "Caption"))
-	right.add_child(_stretch(_segmented("mode", [[true, "Wait"], [false, "Play along"]]), 68))
-	right.add_child(_spacer(8))
+	right.add_child(_pictures("game", ["Arcade", "Classic"], "game", "", 118, ["arcade", "classic"]))
+	_game_text = _label("", "Muted", 24)
+	_game_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_game_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	right.add_child(_game_text)
+	right.add_child(_pair("LEVEL", _segmented("level", [[0, "Easy"], [1, "Medium"], [2, "Full"]]),
+		"LENGTH", _segmented("length", [[0, "Short"], [1, "Normal"], [2, "Long"]])))
+	right.add_child(_pair("HANDS", _segmented("hand", [[-1, "Both"], [0, "Left"], [1, "Right"]], {0: TEXT, 1: TEXT}),
+		"MODE", _segmented("mode", [[true, "Wait"], [false, "Play along"]])))
 	var start := _button("Start", "start", null, "Primary")
-	start.custom_minimum_size = Vector2(0, 116)
+	start.custom_minimum_size = Vector2(0, 92)
 	right.add_child(start)
+
+
+## Two captions side by side, each with its row of buttons.
+func _pair(caption_a: String, a: HBoxContainer, caption_b: String, b: HBoxContainer) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	for half: Array in [[caption_a, a], [caption_b, b]]:
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.add_theme_constant_override("separation", 6)
+		v.add_child(_label(half[0], "Caption"))
+		for btn: Button in _stretch(half[1], 56, 20).get_children():
+			btn.clip_text = true
+			btn.theme_type_variation = "Small"
+		half[1].add_theme_constant_override("separation", 5)
+		v.add_child(half[1])
+		row.add_child(v)
+	return row
 
 
 func _column(parent: Control, width: int) -> VBoxContainer:
@@ -482,6 +519,10 @@ func _explain(b: Button) -> void:
 		_explain_title.text = tr(b.get_meta("explain")[0])
 		_explain_text.text = tr(b.get_meta("explain")[1])
 		return
+	if _allow_btn != null and not _allow_btn.button_pressed:
+		_explain_title.text = tr("Modifiers are off")
+		_explain_text.text = tr("Switch on \"Allow modifiers\" in the options, or choose Arcade.")
+		return
 	var on := PackedStringArray()
 	for m: Array in MODIFIERS:
 		if _mod_btns[m[0]].button_pressed:
@@ -503,12 +544,12 @@ func _add_icon(b: Button, kind: String, i: int, bottom: int) -> LookIcon:
 
 
 ## Buttons with a drawing. The value goes to `id`, as it is or as {key: value}.
-func _pictures(kind: String, texts: Array, id: String, key: String, height: int) -> HBoxContainer:
+func _pictures(kind: String, texts: Array, id: String, key: String, height: int, values := []) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	_seg[kind] = {}
 	for i in texts.size():
-		var b := _toggle(texts[i], id, i if key == "" else {key: i})
+		var b := _toggle(texts[i], id, values[i] if not values.is_empty() else (i if key == "" else {key: i}))
 		if texts[i] != "":
 			b.theme_type_variation = "Picture"   # leaves room for the drawing above the text
 		b.custom_minimum_size = Vector2(0, height)
@@ -556,6 +597,18 @@ func _build_options(box: VBoxContainer) -> void:
 	box.add_child(_buttons([_hz_btn, _button("English", "lang")]))
 	_preview_btn = _toggle("Song preview", "preview")
 	box.add_child(_buttons([_preview_btn, _button("Diagnostics", "diag")]))
+	box.add_child(_label("GAME", "Caption"))
+	_allow_btn = _toggle("Allow modifiers", "allow_mods")
+	for e in [["streak", "Notes in a row"], ["points", "Points"], ["bonus", "Bonus meter"]]:
+		_part_btns[e[0]] = _toggle(e[1], "part", e[0])
+	box.add_child(_buttons([_allow_btn, _part_btns["streak"]]))
+	box.add_child(_buttons([_part_btns["points"], _part_btns["bonus"]]))
+	for row in box.get_children():
+		if row is HBoxContainer:
+			_stretch(row, 52, 24)
+			for b: Button in row.get_children():
+				b.clip_text = true
+	_sound_btn.size_flags_stretch_ratio = 1.6
 
 
 ## Shows the songs of one category; "" = all.
@@ -661,6 +714,15 @@ func set_options(o: Dictionary) -> void:
 	for h in 2:
 		_seg["hand"][h].add_theme_color_override("font_color", pair[h].lightened(0.2))
 	refresh_look()
+	for g: Array in [["level", o["level"]], ["length", o["length"]], ["game", o["game"]]]:
+		for i: Variant in _seg[g[0]]:
+			_seg[g[0]][i].set_pressed_no_signal(str(["arcade", "classic"][i]) == g[1] if g[0] == "game" else i == g[1])
+	_game_text.text = {"arcade": "Points, bonus and sparks, no sheet music", "classic": "Sheet music, calm, no modifiers"}.get(o["game"], "Your own mix (see Look and Options)")
+	_allow_btn.set_pressed_no_signal(o["allow_mods"])
+	for k: String in _part_btns:
+		_part_btns[k].set_pressed_no_signal(o["parts"][k])
+	_board.parts = o["parts"]
+	_show_parts()
 	if _seg["hand"].has(o["hand"]):
 		_seg["hand"][o["hand"]].button_pressed = true
 	_tempo_label.text = "%d%%  ·  %d BPM" % [roundi(o["speed"] * 100), roundi(o["bpm"] * o["speed"])]
@@ -673,11 +735,13 @@ func set_options(o: Dictionary) -> void:
 	_preview_btn.button_pressed = o["preview"]
 	_preview_btn.disabled = o["sound_disabled"]
 	for m: String in _mod_btns:
-		_mod_btns[m].button_pressed = o["mods"].get(m, false)
+		_mod_btns[m].set_pressed_no_signal(o["mods"].get(m, false))
+		_mod_btns[m].disabled = not o["allow_mods"]
 	if not _mod_btns.values().any(func(b: Button) -> bool: return b.is_hovered()):
 		_explain(null)
-	_mod_btns["accompany"].disabled = o["sound_disabled"] or o["hand"] < 0   # nothing to play when you play both hands
-	_mod_btns["accompany"].get_child(0).modulate.a = 0.35 if _mod_btns["accompany"].disabled else 1.0
+	_mod_btns["accompany"].disabled = not o["allow_mods"] or o["sound_disabled"] or o["hand"] < 0   # nothing to play when you play both hands
+	for m: String in _mod_btns:
+		_mod_btns[m].get_child(0).modulate.a = 0.35 if _mod_btns[m].disabled else 1.0
 	_volume_label.text = "%d%%" % roundi(o["volume"] * 100)
 	if o["calib"] and not _calib_btn.button_pressed:
 		_show_tab("options")
@@ -699,7 +763,8 @@ func _build_hud() -> void:
 	h.add_theme_constant_override("separation", 26)
 	p.add_child(h)
 	var left := VBoxContainer.new()
-	left.custom_minimum_size = Vector2(480, 0)
+	left.custom_minimum_size = Vector2(400, 0)
+	left.clip_contents = true
 	left.add_theme_constant_override("separation", 0)
 	_hud["title"] = _label("-", "", 32)
 	_hud["title"].add_theme_font_override("font", font_bold)
@@ -725,7 +790,7 @@ func _build_hud() -> void:
 	mid.add_child(_hud["feedback"])
 	h.add_child(mid)
 	var acc := VBoxContainer.new()
-	acc.custom_minimum_size = Vector2(150, 0)
+	acc.custom_minimum_size = Vector2(120, 0)
 	acc.alignment = BoxContainer.ALIGNMENT_CENTER
 	acc.add_theme_constant_override("separation", -6)
 	_hud["acc"] = _label("-", "Big")
@@ -735,9 +800,21 @@ func _build_hud() -> void:
 	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	acc.add_child(cap)
 	h.add_child(acc)
+	for spec in [["streak", "NO MISTAKE"], ["points", "POINTS"], ["bonus", "BONUS"]]:
+		var tile := VBoxContainer.new()
+		tile.custom_minimum_size = Vector2(128, 0)
+		tile.alignment = BoxContainer.ALIGNMENT_CENTER
+		tile.add_theme_constant_override("separation", -6)
+		_hud[spec[0]] = _label("0", "Big", 44)
+		_hud[spec[0]].horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tile.add_child(_hud[spec[0]])
+		var c := _label(spec[1], "Caption", 20)
+		c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tile.add_child(c)
+		h.add_child(tile)
 	for spec in [["Pause", "pause"], ["Restart", "restart"], ["Menu", "menu"]]:
 		var b := _button(spec[0], spec[1])
-		b.custom_minimum_size = Vector2(160, 0)
+		b.custom_minimum_size = Vector2(136, 0)
 		h.add_child(b)
 		_hud[spec[1]] = b
 
@@ -746,6 +823,11 @@ func update_hud(d: Dictionary) -> void:
 	_hud["title"].text = d["title"]
 	_hud["sub"].text = d["sub"]
 	_hud["bar"].value = d["progress"]
+	_hud["streak"].text = str(d["streak"])
+	_hud["points"].text = str(d["points"])
+	_hud["bonus"].text = "x%d" % d["mult"]
+	_hud["bonus"].add_theme_color_override("font_color", ComboBoard.color(d["mult"]))
+	_board.update_values(d["streak"], d["mult"], d["meter"], d["points"])
 	_hud["acc"].text = d["acc"]
 	_hud["feedback"].text = d["feedback"]
 	_hud["feedback"].add_theme_color_override("font_color", d.get("feedback_color", MUTED))
@@ -802,7 +884,7 @@ func _build_results() -> void:
 	v.add_child(_res["song"])
 	var tiles := HBoxContainer.new()
 	tiles.add_theme_constant_override("separation", 12)
-	for spec in [["hits", "HITS"], ["wrong", "WRONG"], ["missed", "MISSED"], ["streak", "STREAK"]]:
+	for spec in [["hits", "HITS"], ["wrong", "WRONG"], ["missed", "MISSED"], ["streak", "NO MISTAKE"], ["points", "POINTS"]]:
 		var tile := PanelContainer.new()
 		tile.theme_type_variation = "Tile"
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -857,6 +939,8 @@ func show_results(s: Dictionary) -> void:
 	_res["wrong"].text = str(s.get("wrong", 0))
 	_res["missed"].text = str(s.get("missed", 0))
 	_res["streak"].text = str(s.get("streak", 0))
+	_res["points"].text = str(s.get("points", 0))
+	_res["points"].get_parent().get_parent().visible = _board.parts["points"]
 	var timing: String = s.get("timing", "")
 	_res["timing"].text = "Timing: " + timing if timing != "" else "Timing: not measured in wait mode"
 	var hardest: String = s.get("hardest", "")
@@ -950,10 +1034,22 @@ func set_diag(text: String) -> void:
 func set_score_enabled(on: bool) -> void:
 	score_enabled = on
 	score.visible = _state == "lesson" and on
+	_show_parts()
+
+
+## Without sheet music there is room for the big display, otherwise the same
+## numbers are in the lesson bar.
+func _show_parts() -> void:
+	if _board == null:
+		return
+	_board.visible = _state == "lesson" and not score_enabled
+	for k: String in _board.parts:
+		_hud[k].get_parent().visible = score_enabled and _board.parts[k]
 
 
 func show_state(name: String) -> void:
 	_state = name
 	score.visible = name == "lesson" and score_enabled
+	_show_parts()
 	for k in _states.keys():
 		_states[k].visible = k == name

@@ -20,6 +20,8 @@ func _ready() -> void:
 	_test_piano_sound()
 	_test_place()
 	_test_modifiers()
+	_test_variants()
+	_test_points()
 	print("=== SELF-TEST DONE: %s ===" % ("OK" if failures == 0 else "%d FAILED" % failures))
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -437,3 +439,53 @@ func _test_modifiers() -> void:
 	NoteHighway.palette = NoteHighway.RAINBOW
 	_check(NoteHighway.hand_color(0, false, 60) == NoteHighway.hand_color(1, false, 72) and NoteHighway.hand_color(0, false, 60) != NoteHighway.hand_color(0, false, 62), "rainbow: colour by note name, not by hand")
 	NoteHighway.palette = 0
+
+
+func _test_variants() -> void:
+	print("-- level and length")
+	var ok := true
+	var least := 999
+	for e: Dictionary in load("res://scripts/main.gd").find_songs("res://songs"):
+		var full := MidiSong.load_file(e["path"])
+		for level in 3:
+			for length in 3:
+				for hand in [-1, 0, 1]:
+					var s := MidiSong.load_file(e["path"])
+					SongVariant.apply(s, level, length, hand)
+					least = mini(least, s.notes.size())
+					var sorted := true
+					for i in range(1, s.notes.size()):
+						sorted = sorted and s.notes[i]["start"] >= s.notes[i - 1]["start"] - 0.0001
+					var fine := not s.notes.is_empty() and sorted
+					if level == SongVariant.FULL and length == SongVariant.LONG:
+						fine = fine and s.notes.size() == 2 * full.notes.size() and s.duration > 1.7 * full.duration
+					if length == SongVariant.SHORT:
+						fine = fine and s.duration <= full.duration + 0.01
+					if level == SongVariant.EASY:
+						for i in range(1, s.notes.size()):
+							fine = fine and s.notes[i]["start"] - s.notes[i - 1]["start"] > PracticeSession.CHORD_WINDOW and s.notes[i]["hand"] == s.notes[0]["hand"]
+					if not fine:
+						print("     ", e["path"], " level ", level, " length ", length, " hand ", hand)
+					ok = ok and fine
+	_check(ok, "every song in every level and length (fewest notes: %d)" % least)
+	var a := MidiSong.load_file(_song_path("03 Ode to Joy (Beethoven).mid"))
+	SongVariant.apply(a, SongVariant.FULL, SongVariant.LONG)
+	var half := a.notes.size() / 2
+	_check(is_equal_approx(a.notes[half]["start"] - a.notes[0]["start"], a.ticks_to_seconds(a.last_tick) / 2.0) or a.notes[half]["pitch"] == a.notes[0]["pitch"], "long: the second time begins like the first")
+
+
+func _test_points() -> void:
+	print("-- points and bonus")
+	var s := PracticeSession.new()
+	var song := MidiSong.load_file(_song_path("00 C major scale (exercise).mid"))
+	SongVariant.apply(song, SongVariant.EASY, SongVariant.LONG)
+	s.load_song(song)
+	s.wait_mode = true
+	s.playing = true
+	for i in 28:
+		s.t = s.notes[i]["start"]
+		s.note_on(s.notes[i]["pitch"], 80)
+	_check(s.streak == 28 and s.mult == 8, "28 notes without a mistake: bonus x8")
+	_check(s.points == 4 * 100 + 8 * 200 + 16 * 400, "points: %d" % s.points)
+	s.note_on(22, 80)
+	_check(s.streak == 0 and s.mult == 4 and s.best_streak == 28, "a mistake halves the bonus, the longest run is kept")
