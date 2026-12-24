@@ -41,7 +41,6 @@ const FLAT_POS := [4, 7, 3, 6, 2, 5, 1]
 
 var model: ScoreModel
 var notes: Array = []
-var hand_colors := [Color(0.74, 0.40, 1.0), Color(0.22, 0.86, 1.0)]   # right, left
 var page := -1
 var cursor16 := 0.0
 var _music: Font
@@ -279,7 +278,7 @@ func _head_color(h: Dictionary) -> Color:
 		return DIM
 	# Still to play: notes under the cursor in the hand colour.
 	if model and absf(float(n["start_tick"]) / model.grid - cursor16) < 1.0:
-		return hand_colors[0] if n["hand"] == 1 else hand_colors[1]
+		return NoteHighway.hand_color(n["hand"], false, n["pitch"])
 	return INK
 
 

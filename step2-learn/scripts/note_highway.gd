@@ -20,8 +20,34 @@ var max_height := MAX_HEIGHT:
 const BAR_DEPTH := 0.006
 const HINT_LEAD := 1.0        # seconds before the note that the key starts to light up
 
-const COLOR_RIGHT := Color(0.74, 0.40, 1.0)   # right hand violet (like the artwork)
-const COLOR_LEFT := Color(0.22, 0.86, 1.0)    # left hand cyan
+## Colours: [left hand, right hand]. The last one colours by note name instead.
+const PALETTES := [
+	[Color(0.22, 0.86, 1.0), Color(0.74, 0.40, 1.0)],    # cyan and violet (like the artwork)
+	[Color(0.25, 0.55, 1.0), Color(1.0, 0.50, 0.12)],    # ice and fire
+	[Color(0.35, 0.95, 0.75), Color(1.0, 0.42, 0.70)],   # mint and pink
+	[Color(0.95, 0.25, 0.25), Color(1.0, 0.82, 0.30)],   # Christmas: red and gold
+	[Color(0.62, 0.70, 0.82), Color(1.0, 1.0, 1.0)],     # silver and white
+	[Color(0.22, 0.86, 1.0), Color(0.74, 0.40, 1.0)],    # rainbow (the pair is for the menu and the score)
+]
+const RAINBOW := 5
+enum { STYLE_NEON, STYLE_SOLID, STYLE_OUTLINE, STYLE_GLASS }
+const MAX_SPARKS := 240
+
+static var palette := 0
+var style := STYLE_NEON:
+	set(v):
+		style = v
+		if _mat:
+			_mat.set_shader_parameter("style", v)
+var glow := true:
+	set(v):
+		glow = v
+		if _mat:
+			_mat.set_shader_parameter("glow_amount", 1.0 if v else 0.0)
+var beams := true          # light beam above keys that are due
+var sparks := true         # a shower of sparks for a note that is hit
+var _sparks: Array = []    # [position, speed, age, life, colour, size]
+var _mat: ShaderMaterial
 const COLOR_HIT := Color(0.25, 0.95, 0.35)
 const COLOR_MISS := Color(0.45, 0.45, 0.45)
 
@@ -51,6 +77,9 @@ func _ready() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/note.gdshader")
 	mat.render_priority = 2
+	_mat = mat
+	style = style
+	glow = glow
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
 	quad.material = mat
@@ -99,8 +128,39 @@ func set_notes(n: Array[Dictionary]) -> void:
 	notes = n
 
 
-static func hand_color(hand: int, black: bool) -> Color:
-	var c := COLOR_RIGHT if hand == 1 else COLOR_LEFT
+static func rainbow(pitch: int) -> Color:
+	return Color.from_hsv(posmod(pitch * 7, 12) / 12.0, 0.72, 1.0)   # a fifth apart = next to each other
+
+
+## Sparks at a key; the harder you play, the more there are and the higher they fly.
+func burst(pitch: int, hand: int, velocity: int) -> void:
+	if not sparks:
+		return
+	var force := clampf(velocity / 127.0, 0.1, 1.0)
+	var at := Vector3(keyboard.local_x(pitch), _base_y + 0.004, _plane_z + 0.006)
+	var col := hand_color(hand, false, pitch).lightened(0.25)
+	for i in int(6 + 16 * force):
+		if _sparks.size() >= MAX_SPARKS:
+			_sparks.pop_front()
+		var speed := Vector3(randf_range(-0.10, 0.10), randf_range(0.12, 0.30) + 0.35 * force * randf(), randf_range(-0.02, 0.05))
+		_sparks.append([at, speed, 0.0, randf_range(0.35, 0.8), col, randf_range(0.005, 0.012)])
+
+
+func _process(delta: float) -> void:
+	for i in range(_sparks.size() - 1, -1, -1):
+		var s: Array = _sparks[i]
+		s[2] += delta
+		if s[2] >= s[3]:
+			_sparks.remove_at(i)
+			continue
+		s[1].y -= 0.7 * delta
+		s[0] += s[1] * delta
+
+
+static func hand_color(hand: int, black: bool, pitch := -1) -> Color:
+	var c: Color = PALETTES[palette][hand]
+	if palette == RAINBOW and pitch >= 0:
+		c = rainbow(pitch)
 	if black:
 		c = c.darkened(0.25)
 	return c
@@ -117,7 +177,7 @@ func update_view(t: float, cursor: int) -> Dictionary:
 	var hints := {}
 	var lookahead := max_height / FALL_SPEED
 	var count := 0
-	var beams: Array = []
+	var beam_items: Array = []
 	var tiles: Array = []
 	var bursts: Array = []
 	var i := cursor
@@ -133,7 +193,7 @@ func update_view(t: float, cursor: int) -> Dictionary:
 		var pitch: int = n["pitch"]
 		var black := PianoKeyboard.is_black(pitch)
 		var state: int = n["state"]
-		var col := hand_color(n["hand"], black)
+		var col := hand_color(n["hand"], black, pitch)
 		var alpha := 0.85
 		if state == OTHER_HAND:
 			alpha = 0.22
@@ -150,7 +210,7 @@ func update_view(t: float, cursor: int) -> Dictionary:
 			elif state == PENDING:
 				s = 1.0
 			if s > 0.0 and (not hints.has(pitch) or hints[pitch][1] < s):
-				hints[pitch] = [hand_color(n["hand"], false), s]
+				hints[pitch] = [hand_color(n["hand"], false, pitch), s]
 		var bottom := maxf(0.0, (start - t) * FALL_SPEED)
 		var top := minf(max_height, (end - t) * FALL_SPEED)
 		if top <= bottom:
@@ -166,16 +226,19 @@ func update_view(t: float, cursor: int) -> Dictionary:
 		var h := top - bottom
 		var y0 := _base_y
 		# Light beam: up from the key, for notes that are close or sounding.
-		if state != OTHER_HAND and not fading and start - t < 1.2:
+		if beams and state != OTHER_HAND and not fading and start - t < 1.2:
 			var s_beam := clampf(1.0 - (start - t) / 1.2, 0.0, 1.0)
-			beams.append([x, y0, z - 0.002, w * 1.6, max_height, col, 1.0, s_beam])
+			beam_items.append([x, y0, z - 0.002, w * 1.6, max_height, col, 1.0, s_beam])
 		tiles.append([x, y0 + bottom, z, w, h, col, alpha])
 		# Glow where the bar touches the key.
 		if start <= t and state != OTHER_HAND:
 			var since := t - start
 			var puff := 1.0 + 0.8 * maxf(0.0, 1.0 - since / 0.18)
 			bursts.append([x, y0 + 0.004, z + 0.004, w * 3.2 * puff, 0.030 * puff, col.lightened(0.3), 1.0, 0.9])
-	for item in beams + tiles + bursts:
+	for s in _sparks:
+		var left: float = 1.0 - s[2] / s[3]
+		bursts.append([s[0].x, s[0].y, s[0].z, s[5], s[5], s[4], 1.0, left])
+	for item in beam_items + tiles + bursts:
 		if count >= _max_instances:
 			break
 		_put(count, item)
@@ -204,4 +267,5 @@ func _put(idx: int, item: Array) -> void:
 
 
 func clear() -> void:
+	_sparks.clear()
 	_mm.visible_instance_count = 0

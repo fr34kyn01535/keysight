@@ -520,3 +520,24 @@ msgstr ""
 
 msgid "Song preview"
 msgstr ""
+
+msgid "Look"
+msgstr ""
+
+msgid "COLOURS"
+msgstr ""
+
+msgid "NOTES"
+msgstr ""
+
+msgid "Glow"
+msgstr ""
+
+msgid "Beams"
+msgstr ""
+
+msgid "Sparks"
+msgstr ""
+
+msgid "Random"
+msgstr ""

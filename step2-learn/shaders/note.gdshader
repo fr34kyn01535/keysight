@@ -8,6 +8,9 @@ render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabl
 
 const float MARGIN = 0.014;
 
+uniform int style = 0;      // 0 neon, 1 solid, 2 outline, 3 glass (NoteHighway.STYLE_*)
+uniform float glow_amount = 1.0;
+
 varying vec4 custom;
 varying vec4 tint;
 
@@ -51,7 +54,23 @@ void fragment() {
 		outc = mix(inner, rimc, clamp(edge * 0.8, 0.0, 1.0));
 		outc = mix(outc, col, glow * (1.0 - fill));
 		a = max(fill * 0.78, edge * 0.9);
-		a = max(a, glow * 0.4);
+		if (style == 1) {
+			outc = mix(col, col * 0.8, hgt);
+			a = fill;
+		} else if (style == 2) {
+			float line = 1.0 - smoothstep(0.0008, 0.0014, abs(d + 0.0008));
+			outc = mix(col, vec3(1.0), 0.15 * line);
+			a = max(line, fill * 0.10);
+		} else if (style == 3) {
+			// Glass: see-through, thin white rim, a highlight on the left.
+			float shine = exp(-pow((p.x + size.x * 0.28) / max(size.x * 0.12, 0.0004), 2.0)) * fill;
+			outc = mix(col, vec3(1.0), clamp(shine * 0.6 + edge * 0.6, 0.0, 1.0));
+			a = max(fill * 0.32, max(shine * 0.55, edge * 0.7));
+		}
+		if (glow * glow_amount * 0.4 > a) {
+			outc = col;
+			a = glow * glow_amount * 0.4;
+		}
 		a *= tint.a;
 	} else if (mode < 1.5) {
 		// Light beam: soft vertical lane, fading upwards and to the sides.

@@ -519,3 +519,24 @@ msgstr "Meine Lieder"
 
 msgid "Song preview"
 msgstr "Vorschau"
+
+msgid "Look"
+msgstr "Aussehen"
+
+msgid "COLOURS"
+msgstr "FARBEN"
+
+msgid "NOTES"
+msgstr "NOTENSTIL"
+
+msgid "Glow"
+msgstr "Leuchten"
+
+msgid "Beams"
+msgstr "Strahlen"
+
+msgid "Sparks"
+msgstr "Funken"
+
+msgid "Random"
+msgstr "Zufall"

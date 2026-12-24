@@ -426,3 +426,6 @@ func _test_modifiers() -> void:
 	ui._show_tab("options")
 	_check(ui._tabs["options"].visible and not ui._tabs["mods"].visible and not ui._seg["tab"]["mods"].button_pressed, "menu: one tab at a time")
 	ui.free()
+	NoteHighway.palette = NoteHighway.RAINBOW
+	_check(NoteHighway.hand_color(0, false, 60) == NoteHighway.hand_color(1, false, 72) and NoteHighway.hand_color(0, false, 60) != NoteHighway.hand_color(0, false, 62), "rainbow: colour by note name, not by hand")
+	NoteHighway.palette = 0

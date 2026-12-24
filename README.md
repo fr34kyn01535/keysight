@@ -113,7 +113,8 @@ with files named `<MIDI note>_<velocity>.oga` replaces the built-in samples.
 | Menu, middle | Categories and songs. Choosing a song plays its first 15 seconds (switch off with *Song preview*) |
 | Menu, right | The chosen song, *Hands* (both / left / right), *Mode* (wait / play along), *Start* |
 | Menu, *Modifiers* | *Practice speed* (30-150 % of the song's own tempo), *App plays the other hand* (when you practise one hand), *Fading notes* (they disappear before they reach the keys), *Don't light up the keys*, *Restart on a mistake*, *Repeat the song* |
-| Menu, *Options* | *Sound* (built-in piano) and its volume, *View* (falling notes / score / both), *Passthrough*, *Keys* (how visible the virtual keys are), *Calibrate*, *Adjust*, *Hz* (72 / 90 / 120), language, *Diagnostics* |
+| Menu, *Look* | *View* (falling notes / score / both), colours per hand or per note name, note style (neon, solid, outline, glass), *Glow*, *Beams*, *Sparks* for every note you hit, *Random*. The chosen song falls for a moment to show the result. |
+| Menu, *Options* | *Sound* (built-in piano) and its volume, *Passthrough*, *Keys* (how visible the virtual keys are), *Calibrate*, *Adjust*, *Hz* (72 / 90 / 120), language, *Diagnostics* |
 | Piano only | Middle pedal starts, pauses or restarts. In the menu, the lowest A selects the previous song and the lowest B the next one. |
 | Desktop (testing) | Mouse on the panel, Space, arrow keys (song/tempo), W, H, R, B (-5 s), K, P, Esc |
 

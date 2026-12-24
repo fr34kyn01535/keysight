@@ -43,6 +43,7 @@ var category := ""         # "" = all songs
 var preview_on := true     # play the start of a song when it is chosen
 var _preview_t := INF      # s since the preview began (negative: about to begin)
 var _preview_i := 0
+var _preview_silent := false   # only to show the look
 var _preview_notes: Array = []  # [pitch, end]
 var _app_notes: Array = [] # [pitch, end]: notes of the other hand the app is playing
 var _hand_live := {}       # hand -> controller is switched on and tracked
@@ -375,6 +376,20 @@ func _step_song(step: int) -> void:
 	_start_preview()
 
 
+func _set_look(key: String, value: Variant) -> void:
+	if key == "palette":
+		NoteHighway.palette = clampi(value, 0, NoteHighway.PALETTES.size() - 1)
+	else:
+		highway.set(key, value)
+
+
+## Let the chosen song fall for a moment, so you can see what you chose.
+func _show_look() -> void:
+	ui.refresh_look()
+	if ui_state == "menu" and _preview_t == INF:
+		_start_preview()
+
+
 func _set_category(c: String) -> void:
 	category = c
 	ui.show_category(c)
@@ -382,9 +397,10 @@ func _set_category(c: String) -> void:
 		_step_song(1)
 
 
-func _start_preview() -> void:
+func _start_preview(silent := not preview_on) -> void:
 	_stop_preview()
-	if preview_on and ui_state == "menu" and not session.notes.is_empty():
+	_preview_silent = silent
+	if (preview_on or silent) and ui_state == "menu" and not session.notes.is_empty():
 		_preview_t = -0.35   # not for every song you only scroll past
 		_preview_i = 0
 
@@ -399,7 +415,8 @@ func _stop_preview() -> void:
 func _update_preview(delta: float) -> void:
 	if _preview_t == INF:
 		return
-	_preview_t += delta
+	_preview_t += delta * session.speed   # at the practice speed
+	var length := PREVIEW_SECONDS * session.speed
 	for i in range(_preview_notes.size() - 1, -1, -1):
 		if _preview_notes[i][1] <= _preview_t:
 			piano.note_off(_preview_notes[i][0])
@@ -408,10 +425,12 @@ func _update_preview(delta: float) -> void:
 	while _preview_i < session.notes.size() and session.notes[_preview_i]["start"] - first <= _preview_t:
 		var n: Dictionary = session.notes[_preview_i]
 		_preview_i += 1
-		var fade := clampf((PREVIEW_SECONDS - _preview_t) / 3.0, 0.1, 1.0)   # softer towards the end
-		piano.play(n["pitch"], maxi(1, roundi(n["vel"] * 0.8 * fade)))
+		var fade := clampf((length - _preview_t) / 3.0, 0.1, 1.0)   # softer towards the end
+		if not _preview_silent:
+			piano.play(n["pitch"], maxi(1, roundi(n["vel"] * 0.8 * fade)))
+		highway.burst(n["pitch"], n["hand"], n["vel"])
 		_preview_notes.append([n["pitch"], n["end"] - first])
-	if _preview_t >= PREVIEW_SECONDS or (_preview_i >= session.notes.size() and _preview_notes.is_empty()):
+	if _preview_t >= length or (_preview_i >= session.notes.size() and _preview_notes.is_empty()):
 		_stop_preview()
 
 
@@ -454,7 +473,8 @@ func _set_state(st: String) -> void:
 	_stop_preview()
 	ui_state = st
 	ui.show_state(st)
-	highway.visible = st == "lesson" and view_mode != 1
+	highway.visible = st in ["lesson", "menu"] and view_mode != 1
+	highway.clear()
 	ui.set_score_enabled(view_mode != 0)
 
 
@@ -559,6 +579,7 @@ func _on_note_on(note: int, vel: int, _ch: int) -> void:
 	match r["kind"]:
 		"hit":
 			keyboard.set_key(note, true, vel, COLOR_OK)
+			highway.burst(note, session.notes[session._active_hits[note]]["hand"], vel)
 		"wrong":
 			keyboard.set_key(note, true, vel, COLOR_BAD)
 		_:
@@ -644,6 +665,19 @@ func _on_ui(id: String, arg: Variant) -> void:
 			_start_preview()
 		"step": _step_song(int(arg))
 		"category": _set_category(arg)
+		"look":
+			for k: String in arg:
+				_set_look(k, arg[k])
+			_show_look()
+		"look_toggle":
+			_set_look(arg, not highway.get(arg))
+			_show_look()
+		"look_random":
+			_set_look("palette", randi_range(0, NoteHighway.PALETTES.size() - 1))
+			_set_look("style", randi_range(0, 3))
+			for k in ["glow", "beams", "sparks"]:
+				_set_look(k, randf() < 0.7)
+			_show_look()
 		"preview":
 			preview_on = not preview_on
 			_stop_preview()
@@ -655,6 +689,7 @@ func _on_ui(id: String, arg: Variant) -> void:
 			view_mode = int(arg)
 			_layout_screen()
 			_set_state(ui_state)
+			_show_look()
 		"screen_up":
 			screen_dy = clampf(screen_dy + 0.03, -0.30, 0.30)
 			_layout_screen()
@@ -667,9 +702,10 @@ func _on_ui(id: String, arg: Variant) -> void:
 		"tilt_less":
 			screen_tilt = clampf(screen_tilt - 4.0, -20.0, 30.0)
 			_layout_screen()
-		"slower": session.speed -= 0.1
-		"faster": session.speed += 0.1
-		"tempo_reset": session.speed = 1.0
+		"slower", "faster", "tempo_reset":
+			session.speed = 1.0 if id == "tempo_reset" else session.speed + (0.1 if id == "faster" else -0.1)
+			if preview_on and _preview_t == INF:
+				_start_preview()   # hear the new speed
 		"keys":
 			key_alpha_i = (key_alpha_i + 1) % KEY_ALPHAS.size()
 			keyboard.base_alpha = KEY_ALPHAS[key_alpha_i]
@@ -705,12 +741,17 @@ func _on_ui(id: String, arg: Variant) -> void:
 	_refresh_options()
 
 
+func _look() -> Dictionary:
+	return {"palette": NoteHighway.palette, "style": highway.style, "glow": highway.glow, "beams": highway.beams, "sparks": highway.sparks}
+
+
 func _refresh_options() -> void:
 	ui.set_options({"wait": session.wait_mode, "hand": session.practice_hand, "speed": session.speed,
 		"keys": KEY_ALPHA_NAMES[key_alpha_i], "passthrough": passthrough_on, "view": view_mode,
 		"calib": xr_active and (_away or not _has_calib),
 		"sound": piano.enabled and piano.available(), "sound_disabled": not piano.available(),
 		"bpm": session.song.bpm() if session.song else 120.0,
+		"look": _look(),
 		"preview": preview_on, "mods": mods, "volume": piano.volume,
 		"hz_text": _hz_text(),
 		"hz_disabled": not xr_active,
@@ -1013,6 +1054,15 @@ func _process(delta: float) -> void:
 		_hud_timer -= delta
 		if _hud_timer <= 0.0:
 			_update_hud()
+	elif ui_state == "menu" and _preview_t != INF:
+		# The preview shows the notes as well, in the chosen look.
+		var shown := highway.update_view(session.notes[0]["start"] + _preview_t, 0)
+		for n in _hint_notes.keys():
+			if not shown.has(n):
+				keyboard.set_hint(n, Color.WHITE, 0.0)
+		for n in shown.keys():
+			keyboard.set_hint(n, shown[n][0], shown[n][1])
+		_hint_notes = shown
 	elif not _hint_notes.is_empty():
 		keyboard.clear_hints()
 		_hint_notes = {}
@@ -1191,6 +1241,9 @@ func _save_settings() -> void:
 	cfg.set_value("practice", "volume", piano.volume)
 	cfg.set_value("practice", "category", category)
 	cfg.set_value("practice", "preview", preview_on)
+	var look := _look()
+	for k: String in look:
+		cfg.set_value("look", k, look[k])
 	for m in MODIFIERS:
 		cfg.set_value("modifiers", m, mods.get(m, false))
 	cfg.set_value("view", "language", _language)
@@ -1218,6 +1271,9 @@ func _load_settings() -> void:
 		piano.enabled = cfg.get_value("practice", "sound")
 	piano.volume = cfg.get_value("practice", "volume", 1.0)
 	preview_on = cfg.get_value("practice", "preview", true)
+	var look := _look()
+	for k: String in look:
+		_set_look(k, cfg.get_value("look", k, look[k]))
 	category = cfg.get_value("practice", "category", "")
 	if not song_meta.any(func(m: Dictionary) -> bool: return m["category"] == category):
 		category = ""

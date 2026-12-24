@@ -519,3 +519,24 @@ msgstr "Mijn nummers"
 
 msgid "Song preview"
 msgstr "Voorbeeld"
+
+msgid "Look"
+msgstr "Uiterlijk"
+
+msgid "COLOURS"
+msgstr "KLEUREN"
+
+msgid "NOTES"
+msgstr "NOTENSTIJL"
+
+msgid "Glow"
+msgstr "Gloed"
+
+msgid "Beams"
+msgstr "Stralen"
+
+msgid "Sparks"
+msgstr "Vonken"
+
+msgid "Random"
+msgstr "Willekeurig"

@@ -16,8 +16,6 @@ const ACCENT := Color("3ddc97")
 const ACCENT_DARK := Color("0e2a20")
 const AMBER := Color("ffc145")
 const BAD := Color("ff5a5a")
-const RIGHT := Color(0.74, 0.40, 1.0)   # right hand violet (same as the notes)
-const LEFT := Color(0.22, 0.86, 1.0)    # left hand cyan
 
 var font_regular: FontFile
 var font_bold: FontFile
@@ -36,6 +34,8 @@ var _hz_btn: Button
 var _sound_btn: Button
 var _volume_label: Button
 var _mod_btns := {}
+var _look_btns := {}
+var _icons: Array[LookIcon] = []
 var _tabs := {}
 var _category_box: HFlowContainer
 var _preview_btn: Button
@@ -113,6 +113,13 @@ func _make_theme() -> Theme:
 	t.set_color("font_hover_color", "Primary", ACCENT_DARK)
 	t.set_font("font", "Primary", font_bold)
 	t.set_font_size("font_size", "Primary", 46)
+	# Button with a drawing above its text
+	t.set_type_variation("Picture", "Button")
+	t.set_font_size("font_size", "Picture", 23)
+	for st in [["normal", TILE, Color(0, 0, 0, 0), 0], ["hover", Color(1, 1, 1, 0.14), ACCENT, 3], ["pressed", ACCENT, ACCENT, 3], ["hover_pressed", ACCENT.lightened(0.15), Color.WHITE, 3]]:
+		var box := _box(st[1], 14, 6, st[2], st[3])
+		box.content_margin_top = 88
+		t.set_stylebox(st[0], "Picture", box)
 	# Song row
 	t.set_type_variation("SongRow", "Button")
 	t.set_stylebox("normal", "SongRow", _box(Color(0, 0, 0, 0), 14, 12))
@@ -240,14 +247,15 @@ func _build_menu() -> void:
 	var right := _column(h, 0)
 
 	left.add_child(_label("KeySight", "Logo"))
-	left.add_child(_stretch(_segmented("tab", [["mods", "Modifiers"], ["options", "Options"]]), 56))
-	for tab in ["mods", "options"]:
+	left.add_child(_stretch(_segmented("tab", [["mods", "Modifiers"], ["look", "Look"], ["options", "Options"]]), 56))
+	for tab in ["mods", "look", "options"]:
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 10)
 		box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		left.add_child(box)
 		_tabs[tab] = box
 	_build_modifiers(_tabs["mods"])
+	_build_look(_tabs["look"])
 	_build_options(_tabs["options"])
 	action.connect(func(id: String, arg: Variant) -> void:
 		if id == "tab":
@@ -280,7 +288,7 @@ func _build_menu() -> void:
 	grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_child(grow)
 	right.add_child(_label("HANDS", "Caption"))
-	right.add_child(_stretch(_segmented("hand", [[-1, "Both"], [0, "Left"], [1, "Right"]], {0: LEFT.lightened(0.25), 1: RIGHT.lightened(0.1)}), 68))
+	right.add_child(_stretch(_segmented("hand", [[-1, "Both"], [0, "Left"], [1, "Right"]], {0: TEXT, 1: TEXT}), 68))
 	right.add_child(_label("MODE", "Caption"))
 	right.add_child(_stretch(_segmented("mode", [[true, "Wait"], [false, "Play along"]]), 68))
 	right.add_child(_spacer(8))
@@ -343,13 +351,57 @@ func _build_modifiers(box: VBoxContainer) -> void:
 		_mod_btns[m[0]] = b
 
 
+## Buttons with a drawing. The value goes to `id`, as it is or as {key: value}.
+func _pictures(kind: String, texts: Array, id: String, key: String, height: int) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	_seg[kind] = {}
+	for i in texts.size():
+		var b := _toggle(texts[i], id, i if key == "" else {key: i})
+		if texts[i] != "":
+			b.theme_type_variation = "Picture"   # leaves room for the drawing above the text
+		b.custom_minimum_size = Vector2(0, height)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.clip_text = true
+		var icon := LookIcon.new(kind, i)
+		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		icon.offset_left = 7
+		icon.offset_right = -7
+		icon.offset_top = 7
+		icon.offset_bottom = -7 if texts[i] == "" else -36
+		b.add_child(icon)
+		_icons.append(icon)
+		row.add_child(b)
+		_seg[kind][i] = b
+	return row
+
+
+func _build_look(box: VBoxContainer) -> void:
+	box.add_child(_label("VIEW", "Caption"))
+	box.add_child(_pictures("view", ["Falling", "Score", "Both"], "view", "", 128))
+	box.add_child(_label("COLOURS", "Caption"))
+	box.add_child(_pictures("palette", ["", "", "", "", "", ""], "look", "palette", 54))
+	box.add_child(_label("NOTES", "Caption"))
+	box.add_child(_pictures("style", ["", "", "", ""], "look", "style", 66))
+	var row := []
+	for e in [["glow", "Glow"], ["beams", "Beams"], ["sparks", "Sparks"]]:
+		_look_btns[e[0]] = _toggle(e[1], "look_toggle", e[0])
+		row.append(_look_btns[e[0]])
+	row.append(_button("Random", "look_random"))
+	box.add_child(_stretch(_buttons(row), 60, 23))
+
+
+func refresh_look() -> void:
+	for i in _icons:
+		i.queue_redraw()
+	score.queue_redraw()
+
+
 func _build_options(box: VBoxContainer) -> void:
 	_sound_btn = _toggle("Sound", "sound")
 	_volume_label = _button("100%", "volume", 1.0)
 	box.add_child(_buttons([_sound_btn, _button("-", "volume", -0.1), _volume_label, _button("+", "volume", 0.1)]))
 	_sound_btn.size_flags_stretch_ratio = 1.6
-	box.add_child(_label("VIEW", "Caption"))
-	box.add_child(_stretch(_segmented("view", [[0, "Falling"], [1, "Score"], [2, "Both"]]), 62, 26))
 	_pass_btn = _toggle("Passthrough", "pass")
 	_keys_btn = _button("Keys", "keys")
 	box.add_child(_buttons([_pass_btn, _keys_btn]))
@@ -455,8 +507,16 @@ func set_options(o: Dictionary) -> void:
 	_updating = true
 	if _seg["mode"].has(o["wait"]):
 		_seg["mode"][o["wait"]].button_pressed = true
-	if o.has("view") and _seg["view"].has(o["view"]):
-		_seg["view"][o["view"]].button_pressed = true
+	var look: Dictionary = o["look"]
+	for g: Array in [["view", o["view"]], ["palette", look["palette"]], ["style", look["style"]]]:
+		for i: int in _seg[g[0]]:
+			_seg[g[0]][i].set_pressed_no_signal(i == g[1])
+	for k: String in _look_btns:
+		_look_btns[k].set_pressed_no_signal(look[k])
+	var pair: Array = NoteHighway.PALETTES[look["palette"]]
+	for h in 2:
+		_seg["hand"][h].add_theme_color_override("font_color", pair[h].lightened(0.2))
+	refresh_look()
 	if _seg["hand"].has(o["hand"]):
 		_seg["hand"][o["hand"]].button_pressed = true
 	_tempo_label.text = "%d%%  ·  %d BPM" % [roundi(o["speed"] * 100), roundi(o["bpm"] * o["speed"])]
