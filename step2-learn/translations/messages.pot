@@ -643,3 +643,9 @@ msgstr ""
 
 msgid "BONUS"
 msgstr ""
+
+msgid "Ghost hands"
+msgstr ""
+
+msgid "See-through hands and finger numbers show a comfortable way to play."
+msgstr ""

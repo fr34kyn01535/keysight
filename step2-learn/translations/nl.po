@@ -642,3 +642,9 @@ msgstr "PUNTEN"
 
 msgid "BONUS"
 msgstr "BONUS"
+
+msgid "Ghost hands"
+msgstr "Spookhanden"
+
+msgid "See-through hands and finger numbers show a comfortable way to play."
+msgstr "Doorzichtige handen en vingercijfers laten zien hoe het prettig speelt."

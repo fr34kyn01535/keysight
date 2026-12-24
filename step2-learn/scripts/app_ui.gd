@@ -24,6 +24,7 @@ const MODIFIERS := [
 	["no_hints", "Don't light up the keys", "The keys give no help, only the notes do."],
 	["strict", "Restart on a mistake", "One wrong or missed note and the song starts again."],
 	["loop", "Repeat the song", "At the end the song starts over."],
+	["hands", "Ghost hands", "See-through hands and finger numbers show a comfortable way to play."],
 ]
 
 var font_regular: FontFile
@@ -736,7 +737,7 @@ func set_options(o: Dictionary) -> void:
 	_preview_btn.disabled = o["sound_disabled"]
 	for m: String in _mod_btns:
 		_mod_btns[m].set_pressed_no_signal(o["mods"].get(m, false))
-		_mod_btns[m].disabled = not o["allow_mods"]
+		_mod_btns[m].disabled = not o["allow_mods"] and m != "hands"
 	if not _mod_btns.values().any(func(b: Button) -> bool: return b.is_hovered()):
 		_explain(null)
 	_mod_btns["accompany"].disabled = not o["allow_mods"] or o["sound_disabled"] or o["hand"] < 0   # nothing to play when you play both hands

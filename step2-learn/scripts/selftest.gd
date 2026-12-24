@@ -22,6 +22,7 @@ func _ready() -> void:
 	_test_modifiers()
 	_test_variants()
 	_test_points()
+	_test_fingering()
 	print("=== SELF-TEST DONE: %s ===" % ("OK" if failures == 0 else "%d FAILED" % failures))
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -489,3 +490,34 @@ func _test_points() -> void:
 	_check(s.points == 4 * 100 + 8 * 200 + 16 * 400, "points: %d" % s.points)
 	s.note_on(22, 80)
 	_check(s.streak == 0 and s.mult == 4 and s.best_streak == 28, "a mistake halves the bonus, the longest run is kept")
+
+
+func _fingers(pitches: Array, hand: int) -> String:
+	var notes := []
+	for i in pitches.size():
+		notes.append({"pitch": pitches[i], "start": i * 0.5, "end": i * 0.5 + 0.48, "hand": hand})
+	var s := ""
+	for f in Fingering.compute(notes):
+		s += str(f)
+	return s
+
+
+func _test_fingering() -> void:
+	print("-- fingering")
+	_check(_fingers([60, 62, 64, 65, 67, 65, 64, 62, 60], 1) == "123454321", "five notes, right hand")
+	_check(_fingers([48, 50, 52, 53, 55, 53, 52, 50, 48], 0) == "543212345", "five notes, left hand")
+	var ok := true
+	for root in [60, 55, 62, 57, 64]:   # C, G, D, A, E major over two octaves
+		var scale := []
+		for i in 15:
+			scale.append(root + [0, 2, 4, 5, 7, 9, 11][i % 7] + 12 * (i / 7))
+		ok = ok and _fingers(scale, 1) == "123123412312345"
+	_check(ok, "major scales, right hand, as every method teaches them")
+	_check(_fingers([64, 64, 65, 67, 67, 65, 64, 62, 60, 60, 62, 64, 64, 62, 62], 1) == "334554321123322", "Ode to Joy")
+	var all := true
+	for e: Dictionary in load("res://scripts/main.gd").find_songs("res://songs"):
+		var song := MidiSong.load_file(e["path"])
+		var f := Fingering.compute(song.notes)
+		for i in f.size():
+			all = all and f[i] >= 1 and f[i] <= 5
+	_check(all, "every note of every song gets a finger")
