@@ -37,6 +37,8 @@ var _sound_btn: Button
 var _volume_label: Button
 var _mod_btns := {}
 var _tabs := {}
+var _category_box: HFlowContainer
+var _preview_btn: Button
 var _calib_btn: Button
 var _hud := {}
 var _res := {}
@@ -253,6 +255,10 @@ func _build_menu() -> void:
 	_show_tab("mods")
 
 	middle.add_child(_label("SONGS", "Caption"))
+	_category_box = HFlowContainer.new()
+	_category_box.add_theme_constant_override("h_separation", 8)
+	_category_box.add_theme_constant_override("v_separation", 8)
+	middle.add_child(_category_box)
 	_song_scroll = ScrollContainer.new()
 	_song_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_song_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -351,11 +357,40 @@ func _build_options(box: VBoxContainer) -> void:
 	_hz_btn = _toggle("Hz", "hz")
 	# Every translation supplies the language's own name here: "Deutsch", "Nederlands", ...
 	box.add_child(_buttons([_hz_btn, _button("English", "lang")]))
-	box.add_child(_buttons([_button("Diagnostics", "diag")]))
+	_preview_btn = _toggle("Song preview", "preview")
+	box.add_child(_buttons([_preview_btn, _button("Diagnostics", "diag")]))
 
 
-func set_songs(list: Array) -> void:
+## Shows the songs of one category; "" = all.
+func show_category(category: String) -> void:
+	for b in _song_box.get_children():
+		b.visible = category == "" or b.get_meta("category") == category
+	for b: Button in _category_box.get_children():
+		b.set_pressed_no_signal(b.get_meta("category") == category)
+	_song_scroll.scroll_vertical = 0
+
+
+func _build_categories(list: Array) -> void:
+	for c in _category_box.get_children():
+		_category_box.remove_child(c)
+		c.queue_free()
+	var names := []
+	for s: Dictionary in list:
+		if not s["category"] in names:
+			names.append(s["category"])
+	names.sort()
+	names.push_front("")
+	for c: String in names:
+		var b := _toggle(c if c != "" else "All", "category", c)
+		b.set_meta("category", c)
+		b.add_theme_font_size_override("font_size", 22)
+		_category_box.add_child(b)
+
+
+func set_songs(list: Array, category := "") -> void:
+	_build_categories(list)
 	for c in _song_box.get_children():
+		_song_box.remove_child(c)
 		c.queue_free()
 	for i in list.size():
 		var s: Dictionary = list[i]
@@ -387,7 +422,9 @@ func set_songs(list: Array) -> void:
 		best.add_theme_color_override("font_color", ACCENT if s["best"] != "" else MUTED)
 		row.add_child(best)
 		b.add_child(row)
+		b.set_meta("category", s["category"])
 		_song_box.add_child(b)
+	show_category(category)
 
 
 func set_selected(i: int, title: String, info: String) -> void:
@@ -428,6 +465,8 @@ func set_options(o: Dictionary) -> void:
 	_hz_btn.tooltip_text = o.get("hz_note", "")
 	_pass_btn.button_pressed = o["passthrough"]
 	_sound_btn.button_pressed = o["sound"]
+	_preview_btn.button_pressed = o["preview"]
+	_preview_btn.disabled = o["sound_disabled"]
 	for m: String in _mod_btns:
 		_mod_btns[m].button_pressed = o["mods"].get(m, false)
 	_mod_btns["accompany"].disabled = o["sound_disabled"] or o["hand"] < 0   # nothing to play when you play both hands

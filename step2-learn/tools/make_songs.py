@@ -71,6 +71,16 @@ def notes_track(notes, name, vel, ch):
     return track(ev, name)
 
 
+def category(fname):
+    """The folder is the category in the app's menu."""
+    n = int(fname[:2])
+    if n == 0:
+        return "Exercises"
+    if n >= 10:
+        return "Christmas"
+    return "Classical" if n in (3, 4, 8, 9) else "Traditional"
+
+
 def write(fname, title, bpm, right, left, num=4, den=4):
     us = int(60_000_000 / bpm)
     tempo = b"\x00\xff\x03" + vlq(len(title)) + title.encode()
@@ -80,7 +90,8 @@ def write(fname, title, bpm, right, left, num=4, den=4):
     head = b"MThd" + struct.pack(">IHHH", 6, 1, 3, TPQ)
     body = (b"MTrk" + struct.pack(">I", len(tempo)) + tempo
             + notes_track(right, "Right hand", 84, 0) + notes_track(left, "Left hand", 64, 1))
-    with open(os.path.join(OUT, fname), "wb") as f:
+    os.makedirs(os.path.join(OUT, category(fname)), exist_ok=True)
+    with open(os.path.join(OUT, category(fname), fname), "wb") as f:
         f.write(head + body)
     print(fname, len(right), "+", len(left), "notes")
 

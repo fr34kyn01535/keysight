@@ -498,3 +498,24 @@ msgstr "Bei Fehler von vorn"
 
 msgid "Repeat the song"
 msgstr "Lied wiederholen"
+
+msgid "All"
+msgstr "Alle"
+
+msgid "Exercises"
+msgstr "Übungen"
+
+msgid "Traditional"
+msgstr "Traditionell"
+
+msgid "Classical"
+msgstr "Klassik"
+
+msgid "Christmas"
+msgstr "Weihnachten"
+
+msgid "My songs"
+msgstr "Meine Lieder"
+
+msgid "Song preview"
+msgstr "Vorschau"

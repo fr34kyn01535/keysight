@@ -17,7 +17,7 @@ Learn to play the piano on your own piano with the Steam Frame. KeySight runs na
   is skipped. Hands: with two tracks, the track with the highest average pitch is the
   right hand; otherwise the notes are split at middle C.
   Your own files: put `.mid` files in `~/keysight/songs` on the headset (next to
-  `KeySight.arm64`), or in `user://songs`.
+  `KeySight.arm64`), or in `user://songs`. A subfolder becomes a category in the menu.
 - **Feedback**: hit/wrong/missed per note while you play. Afterwards a results card
   (percentage, hit/wrong/missed/streak, timing, hardest passage, one tip) and a full report
   in `reports/` with timing (early/late, spread), swapped keys, left against right hand,

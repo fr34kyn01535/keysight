@@ -97,7 +97,7 @@ godot --headless --path . --export-release "Steam Frame Arm64"
 4. Plug the piano into the headset and start KeySight from your library.
 
 **Your own songs:** put `.mid` files in a `songs/` folder next to `KeySight.arm64`, or in
-`~/.local/share/KeySight/songs/`. Settings, calibration, scores and reports are stored in
+`~/.local/share/KeySight/songs/`. A subfolder (`songs/Jazz/`) becomes a category in the menu. Settings, calibration, scores and reports are stored in
 `~/.local/share/KeySight/`.
 
 **Keyboards without sound** (MIDI controllers): KeySight plays the piano itself, with samples of the
@@ -110,6 +110,7 @@ with files named `<MIDI note>_<velocity>.oga` replaces the built-in samples.
 | Where | Action |
 |---|---|
 | Controller | Point at the panel and pull the trigger. The stick scrolls the song list. A/X start or pause, B/Y restart. |
+| Menu, middle | Categories and songs. Choosing a song plays its first 15 seconds (switch off with *Song preview*) |
 | Menu, right | The chosen song, *Hands* (both / left / right), *Mode* (wait / play along), *Start* |
 | Menu, *Modifiers* | *Tempo*, *App plays the other hand* (when you practise one hand), *Fading notes* (they disappear before they reach the keys), *Don't light up the keys*, *Restart on a mistake*, *Repeat the song* |
 | Menu, *Options* | *Sound* (built-in piano) and its volume, *View* (falling notes / score / both), *Passthrough*, *Keys* (how visible the virtual keys are), *Calibrate*, *Adjust*, *Hz* (72 / 90 / 120), language, *Diagnostics* |

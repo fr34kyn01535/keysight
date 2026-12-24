@@ -499,3 +499,24 @@ msgstr ""
 
 msgid "Repeat the song"
 msgstr ""
+
+msgid "All"
+msgstr ""
+
+msgid "Exercises"
+msgstr ""
+
+msgid "Traditional"
+msgstr ""
+
+msgid "Classical"
+msgstr ""
+
+msgid "Christmas"
+msgstr ""
+
+msgid "My songs"
+msgstr ""
+
+msgid "Song preview"
+msgstr ""

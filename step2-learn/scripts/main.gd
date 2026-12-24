@@ -16,6 +16,8 @@ extends Node3D
 ##     tempo, W wait, H hand, R restart, B -5 s, K calibrate, P passthrough.
 
 const SONG_DIRS := ["res://songs"]
+const OWN_SONGS := "My songs"   # category of files that are not in a subfolder
+const PREVIEW_SECONDS := 15.0
 const CALIB_FILE := "user://calibration.cfg"
 const SETTINGS_FILE := "user://settings.cfg"
 const SCORES_FILE := "user://scores.cfg"
@@ -37,6 +39,11 @@ var hands := {}            # &"left"/&"right" -> XRController3D
 var dots := {}             # hand -> yellow dot
 const MODIFIERS := ["accompany", "fading", "no_hints", "strict", "loop"]
 var mods := {}             # modifier -> on
+var category := ""         # "" = all songs
+var preview_on := true     # play the start of a song when it is chosen
+var _preview_t := INF      # s since the preview began (negative: about to begin)
+var _preview_i := 0
+var _preview_notes: Array = []  # [pitch, end]
 var _app_notes: Array = [] # [pitch, end]: notes of the other hand the app is playing
 var _hand_live := {}       # hand -> controller is switched on and tracked
 var _hand_pose := {}       # hand -> [last pose, time of its last change]
@@ -311,6 +318,22 @@ func _place_in_front_of_head() -> void:
 
 # ---------------------------------------------------------------- songs
 
+## All MIDI files in a folder and its subfolders, by file name: [{path, category}].
+## The subfolder is the category.
+static func find_songs(dir: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not DirAccess.dir_exists_absolute(dir):
+		return out
+	var folders := [""]
+	folders.append_array(DirAccess.get_directories_at(dir))
+	for sub: String in folders:
+		for f in DirAccess.get_files_at(dir.path_join(sub)):
+			if f.get_extension().to_lower() in ["mid", "midi"]:
+				out.append({"path": dir.path_join(sub).path_join(f), "category": sub})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["path"].get_file() < b["path"].get_file())
+	return out
+
+
 func _scan_songs() -> void:
 	songs.clear()
 	song_meta.clear()
@@ -320,17 +343,11 @@ func _scan_songs() -> void:
 	dirs.append("user://songs")
 	DirAccess.make_dir_recursive_absolute("user://songs")
 	for d in dirs:
-		if not DirAccess.dir_exists_absolute(d):
-			continue
-		var sorted := Array(DirAccess.get_files_at(d))
-		sorted.sort()
-		for f in sorted:
-			var ext: String = f.get_extension().to_lower()
-			if ext == "mid" or ext == "midi":
-				var path := d.path_join(f)
-				var s := MidiSong.load_file(path)
-				songs.append(path)
-				song_meta.append({"title": s.title, "dur": s.duration, "notes": s.notes.size(), "error": s.error})
+		for e in find_songs(d):
+			var s := MidiSong.load_file(e["path"])
+			songs.append(e["path"])
+			song_meta.append({"title": s.title, "dur": s.duration, "notes": s.notes.size(), "error": s.error,
+				"category": e["category"] if e["category"] != "" else OWN_SONGS})
 	_log("[songs] %d found; your own .mid in %s" % [songs.size(), OS.get_executable_path().get_base_dir().path_join("songs")])
 	_refresh_song_list()
 
@@ -343,8 +360,59 @@ func _refresh_song_list() -> void:
 		var m: Dictionary = song_meta[i]
 		var best: float = scores.get_value("best", songs[i].get_file(), -1.0)
 		list.append({"title": m["title"], "dur": PracticeSession._mmss(m["dur"]),
-			"best": ("%d%%" % roundi(best)) if best >= 0 else ""})
-	ui.set_songs(list)
+			"best": ("%d%%" % roundi(best)) if best >= 0 else "", "category": m["category"]})
+	ui.set_songs(list, category)
+
+
+## The next or previous song of the chosen category.
+func _step_song(step: int) -> void:
+	var i := song_index
+	for k in songs.size():
+		i = posmod(i + step, songs.size())
+		if category == "" or song_meta[i]["category"] == category:
+			break
+	_select_song(i)
+	_start_preview()
+
+
+func _set_category(c: String) -> void:
+	category = c
+	ui.show_category(c)
+	if c != "" and not songs.is_empty() and song_meta[song_index]["category"] != c:
+		_step_song(1)
+
+
+func _start_preview() -> void:
+	_stop_preview()
+	if preview_on and ui_state == "menu" and not session.notes.is_empty():
+		_preview_t = -0.35   # not for every song you only scroll past
+		_preview_i = 0
+
+
+func _stop_preview() -> void:
+	_preview_t = INF
+	for a in _preview_notes:
+		piano.note_off(a[0])
+	_preview_notes.clear()
+
+
+func _update_preview(delta: float) -> void:
+	if _preview_t == INF:
+		return
+	_preview_t += delta
+	for i in range(_preview_notes.size() - 1, -1, -1):
+		if _preview_notes[i][1] <= _preview_t:
+			piano.note_off(_preview_notes[i][0])
+			_preview_notes.remove_at(i)
+	var first: float = session.notes[0]["start"]
+	while _preview_i < session.notes.size() and session.notes[_preview_i]["start"] - first <= _preview_t:
+		var n: Dictionary = session.notes[_preview_i]
+		_preview_i += 1
+		var fade := clampf((PREVIEW_SECONDS - _preview_t) / 3.0, 0.1, 1.0)   # softer towards the end
+		piano.play(n["pitch"], maxi(1, roundi(n["vel"] * 0.8 * fade)))
+		_preview_notes.append([n["pitch"], n["end"] - first])
+	if _preview_t >= PREVIEW_SECONDS or (_preview_i >= session.notes.size() and _preview_notes.is_empty()):
+		_stop_preview()
 
 
 func _select_song(i: int) -> void:
@@ -382,6 +450,7 @@ func _select_song(i: int) -> void:
 
 func _set_state(st: String) -> void:
 	_stop_app_notes()
+	_stop_preview()
 	ui_state = st
 	ui.show_state(st)
 	highway.visible = st == "lesson" and view_mode != 1
@@ -470,13 +539,14 @@ func _on_note_on(note: int, vel: int, _ch: int) -> void:
 		_calibration_sample(note)
 		return
 	if ui_state == "menu":
+		_stop_preview()
 		# Choose a song with the lowest keys.
 		if note == 21:
-			_select_song(song_index - 1)
+			_step_song(-1)
 			keyboard.flash(note, COLOR_OK)
 			return
 		if note == 23:
-			_select_song(song_index + 1)
+			_step_song(1)
 			keyboard.flash(note, COLOR_OK)
 			return
 		keyboard.set_key(note, true, vel)
@@ -553,8 +623,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return   # the arrow keys are used for adjusting then
 	match k.keycode:
 		KEY_SPACE: _toggle_play()
-		KEY_LEFT: _on_ui("song", song_index - 1)
-		KEY_RIGHT: _on_ui("song", song_index + 1)
+		KEY_LEFT: _on_ui("step", -1)
+		KEY_RIGHT: _on_ui("step", 1)
 		KEY_UP: _on_ui("faster", null)
 		KEY_DOWN: _on_ui("slower", null)
 		KEY_W: _on_ui("mode", not session.wait_mode)
@@ -568,7 +638,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_ui(id: String, arg: Variant) -> void:
 	match id:
-		"song": _select_song(int(arg))
+		"song":
+			_select_song(int(arg))
+			_start_preview()
+		"step": _step_song(int(arg))
+		"category": _set_category(arg)
+		"preview":
+			preview_on = not preview_on
+			_stop_preview()
 		"start": _start_lesson()
 		"mode": session.set_wait_mode(bool(arg))
 		"hand": session.set_practice_hand(int(arg))
@@ -621,8 +698,8 @@ func _on_ui(id: String, arg: Variant) -> void:
 		"restart": _start_lesson()
 		"menu": _to_menu()
 		"next":
-			_select_song(song_index + 1)
 			_set_state("menu")
+			_step_song(1)
 	_save_settings()
 	_refresh_options()
 
@@ -632,7 +709,7 @@ func _refresh_options() -> void:
 		"keys": KEY_ALPHA_NAMES[key_alpha_i], "passthrough": passthrough_on, "view": view_mode,
 		"calib": xr_active and (_away or not _has_calib),
 		"sound": piano.enabled and piano.available(), "sound_disabled": not piano.available(),
-		"mods": mods, "volume": piano.volume,
+		"preview": preview_on, "mods": mods, "volume": piano.volume,
 		"hz_text": _hz_text(),
 		"hz_disabled": not xr_active,
 		"hz_note": tr("Choose 72, 90 or 120 Hz. If the headset doesn't offer it right away, it applies after restarting KeySight.")})
@@ -907,6 +984,7 @@ func _process(delta: float) -> void:
 		_ft_n = 0
 	if xr_active and Time.get_ticks_msec() - _start_msec > 1500:
 		_update_place()
+	_update_preview(delta)
 	_track_hands()
 	_update_pointer(delta)
 	if fine_tune:
@@ -1109,6 +1187,8 @@ func _save_settings() -> void:
 	if _sound_chosen:
 		cfg.set_value("practice", "sound", piano.enabled)
 	cfg.set_value("practice", "volume", piano.volume)
+	cfg.set_value("practice", "category", category)
+	cfg.set_value("practice", "preview", preview_on)
 	for m in MODIFIERS:
 		cfg.set_value("modifiers", m, mods.get(m, false))
 	cfg.set_value("view", "language", _language)
@@ -1135,6 +1215,11 @@ func _load_settings() -> void:
 	if _sound_chosen:
 		piano.enabled = cfg.get_value("practice", "sound")
 	piano.volume = cfg.get_value("practice", "volume", 1.0)
+	preview_on = cfg.get_value("practice", "preview", true)
+	category = cfg.get_value("practice", "category", "")
+	if not song_meta.any(func(m: Dictionary) -> bool: return m["category"] == category):
+		category = ""
+	ui.show_category(category)
 	for m in MODIFIERS:
 		mods[m] = cfg.get_value("modifiers", m, false)
 	highway.fading = mods["fading"]

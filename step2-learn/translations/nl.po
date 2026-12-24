@@ -498,3 +498,24 @@ msgstr "Opnieuw bij een fout"
 
 msgid "Repeat the song"
 msgstr "Nummer herhalen"
+
+msgid "All"
+msgstr "Alle"
+
+msgid "Exercises"
+msgstr "Oefeningen"
+
+msgid "Traditional"
+msgstr "Traditioneel"
+
+msgid "Classical"
+msgstr "Klassiek"
+
+msgid "Christmas"
+msgstr "Kerst"
+
+msgid "My songs"
+msgstr "Mijn nummers"
+
+msgid "Song preview"
+msgstr "Voorbeeld"

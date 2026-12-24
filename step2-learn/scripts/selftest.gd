@@ -32,14 +32,21 @@ func _check(cond: bool, what: String) -> void:
 		print("  FAIL  ", what)
 
 
+func _song_path(file: String) -> String:
+	for e: Dictionary in load("res://scripts/main.gd").find_songs("res://songs"):
+		if e["path"].get_file() == file:
+			return e["path"]
+	return ""
+
+
 func _test_songs() -> void:
 	print("-- songs")
-	var files := DirAccess.get_files_at("res://songs")
+	var files: Array = load("res://scripts/main.gd").find_songs("res://songs")
 	_check(files.size() >= 4, "%d files in res://songs" % files.size())
-	for f in files:
-		if f.get_extension() != "mid":
-			continue
-		var s := MidiSong.load_file("res://songs/" + f)
+	_check(files.all(func(e: Dictionary) -> bool: return e["category"] != ""), "every bundled song has a category")
+	for e: Dictionary in files:
+		var f: String = e["path"].get_file()
+		var s := MidiSong.load_file(e["path"])
 		var l := 0
 		var r := 0
 		var lo := 200
@@ -125,7 +132,7 @@ func _test_calibration() -> void:
 
 func _load_session(file: String) -> PracticeSession:
 	var s := PracticeSession.new()
-	s.load_song(MidiSong.load_file("res://songs/" + file))
+	s.load_song(MidiSong.load_file(_song_path(file)))
 	return s
 
 
@@ -251,7 +258,7 @@ func _test_notation() -> void:
 		g_notes.append({"pitch": scale[i], "start": i * 0.5, "end": i * 0.5 + 0.45})
 	_check(ScoreModel.estimate_key(g_notes)[0] == 1, "G major recognised (1 sharp): %s" % [ScoreModel.estimate_key(g_notes)])
 	# Ode to Joy: C major, 4/4, first bar = four quarter notes in the right hand
-	var song := MidiSong.load_file("res://songs/03 Ode to Joy (Beethoven).mid")
+	var song := MidiSong.load_file(_song_path("03 Ode to Joy (Beethoven).mid"))
 	var sess := PracticeSession.new()
 	sess.load_song(song)
 	var m := ScoreModel.new()
