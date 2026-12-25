@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KeySight</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;box-sizing:border-box;background:#12141c;color:#f2f4fa;font:20px/1.45 system-ui,sans-serif;text-align:center}
+h1{color:#3ddc97;margin:0;font-size:34px}button{font:inherit;font-weight:700;font-size:24px;padding:18px 34px;border:0;border-radius:16px;background:#3ddc97;color:#0e2a20}
+ul{list-style:none;padding:0;margin:0;text-align:left}li{padding:8px 0}li::before{content:"○ ";color:#a8b2c6}li.ok::before{content:"● ";color:#3ddc97}
+#note{font-size:46px;font-weight:700;min-height:66px}#hint{color:#a8b2c6;max-width:32em}
+</style></head><body>
+<h1>KeySight</h1>
+<button id="go"></button>
+<ul><li id="piano"></li><li id="game"></li></ul>
+<div id="note"></div><div id="hint"></div>
+<script>
+const T={en:{go:"Connect piano",piano:"Piano",none:"not found",game:"Headset",off:"not connected",lost:"connection lost, trying again",
+start:"Plug the piano into this phone with USB, then press the button and allow MIDI.",run:"Leave this page open and the phone unlocked while you play.",
+no:"This browser can't read MIDI devices. Please use Chrome.",denied:"MIDI was not allowed. Allow it in the page settings (the symbol beside the address) and try again."},
+de:{go:"Klavier verbinden",piano:"Klavier",none:"nicht gefunden",game:"Brille",off:"nicht verbunden",lost:"Verbindung weg, neuer Versuch",
+start:"Schließ das Klavier per USB an dieses Handy an. Drück dann den Knopf und erlaube MIDI.",run:"Lass diese Seite beim Spielen offen und das Handy entsperrt.",
+no:"Dieser Browser kann keine MIDI-Geräte lesen. Bitte nimm Chrome.",denied:"MIDI wurde nicht erlaubt. Erlaube es in den Seiteneinstellungen (Symbol neben der Adresse) und versuch es noch einmal."},
+nl:{go:"Piano verbinden",piano:"Piano",none:"niet gevonden",game:"Headset",off:"niet verbonden",lost:"verbinding weg, nieuwe poging",
+start:"Sluit de piano met USB aan op deze telefoon. Druk dan op de knop en sta MIDI toe.",run:"Laat deze pagina open en de telefoon ontgrendeld tijdens het spelen.",
+no:"Deze browser kan geen MIDI-apparaten lezen. Gebruik Chrome.",denied:"MIDI is niet toegestaan. Sta het toe in de pagina-instellingen (symbool naast het adres) en probeer het opnieuw."}};
+const t=T[navigator.language.slice(0,2)]||T.en,$=i=>document.getElementById(i);
+document.documentElement.lang=navigator.language;
+let ws,access,name="",sent=0,wasOpen=false;
+const show=()=>{$("piano").textContent=t.piano+": "+(name||t.none);$("piano").className=name?"ok":""};
+const game=(s,ok)=>{$("game").textContent=t.game+": "+s;$("game").className=ok?"ok":""};
+$("go").textContent=t.go;$("hint").textContent=t.start;show();game(t.off);
+const N=["C","C#","D","D#","E","F","F#","G","G#","A","A#",navigator.language.startsWith("de")?"H":"B"];
+function hook(){const i=[...access.inputs.values()].filter(d=>d.state!="disconnected"&&!/through/i.test(d.name||""));
+ name=i.length?(i[0].name||"Piano"):"";i.forEach(d=>d.onmidimessage=m=>{const d=m.data;if(d[0]>=0xf0)return;
+ if((d[0]&0xf0)==0x90&&d[2])$("note").textContent=N[d[1]%12]+(Math.floor(d[1]/12)-1);
+ if(ws&&ws.readyState==1)ws.send(new Uint8Array(d))});show();tell()}
+function tell(){if(ws&&ws.readyState==1)ws.send("name "+name)}
+function connect(){ws=new WebSocket("wss://"+location.host+"/ws");ws.binaryType="arraybuffer";
+ ws.onopen=()=>{wasOpen=true;game("OK",1);tell()};
+ ws.onmessage=()=>game("OK, "+Math.round((performance.now()-sent)/2)+" ms",1);
+ ws.onclose=()=>{game(wasOpen?t.lost:t.off);setTimeout(connect,1500)}}
+setInterval(()=>{if(ws&&ws.readyState==1){sent=performance.now();ws.send("ping")}},2000);
+async function awake(){try{await navigator.wakeLock.request("screen")}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(access&&!document.hidden)awake()});
+$("go").onclick=async()=>{if(!navigator.requestMIDIAccess){$("hint").textContent=t.no;return}
+ try{access=await navigator.requestMIDIAccess()}catch(e){$("hint").textContent=t.denied+" ("+e.name+")";return}
+ access.onstatechange=hook;hook();$("go").remove();$("hint").textContent=t.run;awake()};
+connect();
+</script></body></html>

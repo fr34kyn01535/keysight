@@ -34,6 +34,7 @@ var other_messages := {}       # name -> count (clock, active sensing, ...)
 
 var _rescan_timer := 0.0
 var _opened := false
+var _network := ""              # name of a piano that plays over the network
 
 
 func _ready() -> void:
@@ -61,11 +62,42 @@ func rescan() -> void:
 		OS.close_midi_inputs()
 	OS.open_midi_inputs()
 	_opened = true
-	var now := OS.get_connected_midi_inputs()
+	var now := _all_inputs()
 	if now != devices:
 		devices = now
 		devices_changed.emit(devices)
 	raw_event.emit("[scan] %d MIDI input(s): %s" % [devices.size(), ", ".join(devices)])
+
+
+func _all_inputs() -> PackedStringArray:
+	var list := OS.get_connected_midi_inputs() if _opened else PackedStringArray()
+	if _network != "":
+		list.append(_network)
+	return list
+
+
+## A piano that is connected over the network; "" = no longer.
+func set_network_device(name: String) -> void:
+	_network = name
+	var now := _all_inputs()
+	if now != devices:
+		devices = now
+		devices_changed.emit(devices)
+
+
+## A MIDI message that came over the network.
+func network_message(status: int, data1: int, data2: int) -> void:
+	var e := InputEventMIDI.new()
+	e.message = (status >> 4) as MIDIMessage
+	e.channel = status & 0x0F
+	match e.message:
+		MIDI_MESSAGE_NOTE_ON, MIDI_MESSAGE_NOTE_OFF:
+			e.pitch = data1
+			e.velocity = data2
+		MIDI_MESSAGE_CONTROL_CHANGE:
+			e.controller_number = data1
+			e.controller_value = data2
+	_input(e)
 
 
 func _process(delta: float) -> void:

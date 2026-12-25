@@ -653,7 +653,8 @@ func _build_options(box: VBoxContainer) -> void:
 	box.add_child(_buttons([_hz_btn, _button("English", "lang"), _button("Diagnostics", "diag")]))
 	_follow_btn = _toggle("Follow the piano", "follow")
 	_follow_btn.tooltip_text = "The headset's cameras keep the keys in place"
-	box.add_child(_buttons([_follow_btn]))
+	_wifi_btn = _toggle("Piano over Wi-Fi", "wifi")
+	box.add_child(_buttons([_follow_btn, _wifi_btn]))
 	_preview_btn = _toggle("Song preview", "preview")
 	_fingers_btn = _toggle("Finger numbers", "fingers")
 	box.add_child(_buttons([_preview_btn, _fingers_btn]))
@@ -713,6 +714,7 @@ func set_options(o: Dictionary) -> void:
 	_follow_btn.set_pressed_no_signal(o["follow"])
 	_follow_btn.disabled = not o["follow_available"]
 	_follow_btn.text = o["follow_text"]
+	_wifi_btn.set_pressed_no_signal(o["wifi"])
 	_sound_btn.button_pressed = o["sound"]
 	_preview_btn.button_pressed = o["preview"]
 	_preview_btn.disabled = o["sound_disabled"]
@@ -934,6 +936,7 @@ func show_results(s: Dictionary) -> void:
 # ---------------------------------------------------------------- calibration
 
 var _follow_btn: Button
+var _wifi_btn: Button
 var _password: LineEdit
 var _key_rows: VBoxContainer
 var _setup_status: Label

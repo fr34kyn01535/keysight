@@ -1020,3 +1020,18 @@ msgstr "DRUKKEN"
 
 msgid "cannot save the file"
 msgstr "kan het bestand niet opslaan"
+
+msgid "Piano over Wi-Fi"
+msgstr "Piano via wifi"
+
+msgid "Switch off"
+msgstr "Uitschakelen"
+
+msgid "This device is not in a network."
+msgstr "Dit apparaat zit niet in een netwerk."
+
+msgid "%s is connected."
+msgstr "%s is verbonden."
+
+msgid "Plug the piano into an Android phone in the same Wi-Fi. On the phone, open Chrome and type:\n%s:%d\nChrome warns about the page because it comes from KeySight itself: choose Advanced, then Continue.\nOr use a program for RTP-MIDI: address %s, port %d."
+msgstr "Sluit de piano aan op een Android-telefoon in dezelfde wifi. Open daar Chrome en typ:\n%s:%d\nChrome waarschuwt voor de pagina omdat die van KeySight zelf komt: kies Geavanceerd en dan Doorgaan.\nOf gebruik een programma voor RTP-MIDI: adres %s, poort %d."

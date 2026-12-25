@@ -33,6 +33,7 @@ func _ready() -> void:
 	_test_fingering()
 	_test_song_list()
 	_test_music_xml()
+	_test_wifi_piano()
 	await _test_sources()
 	print("=== SELF-TEST DONE: %s ===" % ("OK" if failures == 0 else "%d FAILED" % failures))
 	get_tree().quit(1 if failures > 0 else 0)
@@ -914,6 +915,54 @@ func _test_music_xml() -> void:
 	bomb.close_file()
 	bomb.close()
 	_check(MidiSong.load_file("user://test.mxl").error != "", "a file that unpacks to something huge is refused")
+
+
+func _test_wifi_piano() -> void:
+	print("-- piano over Wi-Fi")
+	var w := WifiPiano.new()
+	add_child(w)
+	w.set_process(false)
+	var got := []
+	var names := []
+	w.message.connect(func(s: int, a: int, b: int) -> void: got.append([s, a, b]))
+	w.device.connect(func(n: String) -> void: names.append(n))
+	var rtp := func(seq: int, body: Array) -> PackedByteArray:
+		return PackedByteArray([0x80, 0x61, seq >> 8, seq & 0xFF, 0, 0, 0, 0, 0, 0, 0, 9] + body)
+	var ses := {"seq": -1}
+	w.read_packet(rtp.call(65535, [0x03, 0x90, 60, 100]), ses)
+	w.read_packet(rtp.call(0, [0x0A, 0x90, 64, 90, 0x81, 0x00, 67, 80, 0, 60, 0]), ses)      # several notes, running status, number wraps
+	_check(got == [[0x90, 60, 100], [0x90, 64, 90], [0x90, 67, 80], [0x90, 60, 0]], "RTP-MIDI notes %s" % [got])
+	got.clear()
+	w.read_packet(rtp.call(0, [0x03, 0x90, 1, 1]), ses)
+	w.read_packet(rtp.call(1, [0x0F, 0x90, 1, 1]), ses)
+	w.read_packet(rtp.call(2, [0x08, 0xF0, 1, 2, 0xF7, 0, 0xB0, 64, 127]), ses)
+	_check(got == [[0xB0, 64, 127]], "repeated and broken packets do nothing, system exclusive is skipped %s" % [got])
+	got.clear()
+	# Packet 3 was lost: 64 released, 72 pressed, pedal up. The journal of packet 4 tells.
+	var journal := [0x20, 0, 2, 0x00, 11 + 1, 0x48, 0x00, 64, 0, 0x01, 0x88, 72, 0x80 | 77, 0x80, 0]
+	journal[4] = journal.size() - 3
+	w.read_packet(rtp.call(4, [0x43, 0x90, 76, 50] + journal), ses)
+	_check([0xB0, 64, 0] in got and [0x80, 64, 0] in got and [0x90, 72, 77] in got and got[-1] == [0x90, 76, 50] and got.size() == 4, "what was lost comes from the journal %s" % [got])
+	got.clear()
+	w._gone()
+	_check(got.size() == 3 and got.all(func(m: Array) -> bool: return m[0] == 0x80), "connection lost: nothing keeps sounding %s" % [got])
+	for i in 400:      # rubbish must not crash it
+		var b := PackedByteArray()
+		for k in randi_range(0, 60):
+			b.append(randi() & 0xFF)
+		w.read_packet(PackedByteArray([0x80, 0x61, (10 + i) >> 8, (10 + i) & 0xFF, 0, 0, 0, 0, 0, 0, 0, 9]) + b, ses)
+		w._session_command(w._data, PackedByteArray([0xFF, 0xFF]) + b, "127.0.0.1", 9)
+	_check(true, "rubbish is survived")
+	w.free()
+	var m := MidiMonitor.new()
+	var notes := []
+	m.note_on.connect(func(n: int, v: int, _c: int) -> void: notes.append([n, v]))
+	m.note_off.connect(func(n: int, _c: int) -> void: notes.append(n))
+	m.set_network_device("SL STUDIO")
+	m.network_message(0x90, 60, 99)
+	m.network_message(0x90, 60, 0)
+	_check(notes == [[60, 99], 60] and m.devices == PackedStringArray(["SL STUDIO"]), "a piano on the network is like any other")
+	m.free()
 
 
 func _fingers(pitches: Array, hand: int) -> String:

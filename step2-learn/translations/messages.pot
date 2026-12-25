@@ -1021,3 +1021,18 @@ msgstr ""
 
 msgid "cannot save the file"
 msgstr ""
+
+msgid "Piano over Wi-Fi"
+msgstr ""
+
+msgid "Switch off"
+msgstr ""
+
+msgid "This device is not in a network."
+msgstr ""
+
+msgid "%s is connected."
+msgstr ""
+
+msgid "Plug the piano into an Android phone in the same Wi-Fi. On the phone, open Chrome and type:\n%s:%d\nChrome warns about the page because it comes from KeySight itself: choose Advanced, then Continue.\nOr use a program for RTP-MIDI: address %s, port %d."
+msgstr ""

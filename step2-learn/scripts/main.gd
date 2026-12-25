@@ -64,6 +64,8 @@ var songs: Array[String] = []
 var song_meta: Array = []        # [{title, dur, notes, error}]
 var song_index := 0
 var shelf := SongShelf.new()
+var wifi := WifiPiano.new()
+var _wifi_page := false          # its explanation is shown
 const LOADED_SONGS := "Loaded songs"
 var _own_count := 0              # songs that don't come from a song source
 var key_alpha_i := 0
@@ -117,6 +119,13 @@ func _ready() -> void:
 	midi.note_off.connect(_on_note_off)
 	midi.control_change.connect(_on_cc)
 	midi.raw_event.connect(_on_raw_midi)
+	wifi.message.connect(midi.network_message)
+	wifi.device.connect(func(device_name: String) -> void:
+		_log("[wifi] piano: %s" % (device_name if device_name != "" else "gone"))
+		midi.set_network_device(device_name)
+		if _wifi_page:
+			_show_wifi())
+	add_child(wifi)
 	midi.devices_changed.connect(_on_devices_changed)
 	add_child(midi)
 	session.finished.connect(_on_finished)
@@ -552,6 +561,7 @@ func _select_song(i: int) -> void:
 # ---------------------------------------------------------------- states
 
 func _set_state(st: String) -> void:
+	_wifi_page = false
 	_stop_app_notes()
 	_stop_preview()
 	ui_state = st
@@ -677,6 +687,21 @@ func _next_step() -> void:
 		_start_calibration()
 	elif ui_state in ["step", "calib"]:
 		_set_state("menu")
+
+
+## What to do at the piano, or how the connection is.
+func _show_wifi() -> void:
+	_set_state("step")
+	_wifi_page = true
+	var ip := WifiPiano.address()
+	var text := ""
+	if ip == "":
+		text = tr("This device is not in a network.")
+	elif wifi.connected != "":
+		text = tr("%s is connected.") % wifi.connected
+	else:
+		text = tr("Plug the piano into an Android phone in the same Wi-Fi. On the phone, open Chrome and type:\n%s:%d\nChrome warns about the page because it comes from KeySight itself: choose Advanced, then Continue.\nOr use a program for RTP-MIDI: address %s, port %d.") % [ip, WifiPiano.PAGE_PORT, ip, WifiPiano.RTP_PORT]
+	ui.show_step("Piano over Wi-Fi", text, [["Done", "back"], ["Switch off", "wifi_off"]])
 
 
 func _device_step(stage: String) -> void:
@@ -852,6 +877,8 @@ func _nav_groups() -> Array:
 		mods_right.append([MOD_SHORT[m], value, "on" if on else false, [[9 + m * 3, "", "mod_" + MOD_IDS[m]]]])
 	match ui_state:
 		"step":
+			if _wifi_page:
+				return [["BACK", "", true, [[0, "", "leave"]]]]
 			return [["THAT'S RIGHT", "", true, [[0, "", "device_ok"]]]] if _device.get("stage", "") == "known" else []
 		"menu":
 			return [["CATEGORY", ui.songs.group if ui.songs.group != "" else "All", false, [[-21, "", "next_category"]]], length_key, level_key, speed, hand,
@@ -1108,6 +1135,12 @@ func _on_ui(id: String, arg: Variant) -> void:
 			keyboard.base_alpha = KEY_ALPHAS[key_alpha_i]
 		"pass": _set_passthrough(not passthrough_on)
 		"follow": _toggle_follow()
+		"wifi":
+			wifi.start()
+			_show_wifi()
+		"wifi_off":
+			wifi.stop()
+			_set_state("menu")
 		"camera_picture": _show_camera_picture()
 		"setup_cancel":
 			follow_on = false
@@ -1164,7 +1197,7 @@ func _look() -> Dictionary:
 func _refresh_options() -> void:
 	ui.set_options({"wait": session.wait_mode, "hand": session.practice_hand, "speed": session.speed,
 		"keys": KEY_ALPHA_NAMES[key_alpha_i], "passthrough": passthrough_on, "view": view_mode,
-		"follow": follow_on, "follow_available": _can_follow(), "follow_text": _follow_text(),
+		"wifi": wifi.on, "follow": follow_on, "follow_available": _can_follow(), "follow_text": _follow_text(),
 		"calib": xr_active and (_away or not _has_calib),
 		"sound": piano.enabled and piano.available(), "sound_disabled": not piano.available(),
 		"bpm": session.song.bpm() if session.song else 120.0,
@@ -1813,6 +1846,7 @@ func _save_settings() -> void:
 	cfg.set_value("view", "language", _language)
 	cfg.set_value("view", "hz", _wanted_rate)
 	cfg.set_value("view", "follow_piano", follow_on)
+	cfg.set_value("midi", "wifi", wifi.on)
 	cfg.set_value("view", "mode", view_mode)
 	cfg.set_value("view", "screen_dy", screen_dy)
 	cfg.set_value("view", "screen_tilt", screen_tilt)
@@ -1852,6 +1886,8 @@ func _load_settings() -> void:
 	highway.fading = _mod("fading")
 	_wanted_rate = cfg.get_value("view", "hz", 0.0)
 	follow_on = cfg.get_value("view", "follow_piano", false)
+	if cfg.get_value("midi", "wifi", false):
+		wifi.start()
 	view_mode = clampi(cfg.get_value("view", "mode", 2), 0, 2)
 	screen_dy = cfg.get_value("view", "screen_dy", 0.0)
 	screen_tilt = cfg.get_value("view", "screen_tilt", 0.0)
@@ -1914,6 +1950,8 @@ func _test_state(st: String) -> void:
 				if session.done:
 					break
 			ui.set_calib("Calibrate", CALIB_STEPS, tr("3 points, fit 2.1 mm, width 121.7 cm. A few more keys spread out will be more accurate."), 3, true)
+		"wifi":
+			_on_ui("wifi", null)
 		"typing":
 			ui.songs.set_grouping("composer")
 			ui.songs.pad.type("bach min")

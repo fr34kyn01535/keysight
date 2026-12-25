@@ -96,6 +96,11 @@ godot --headless --path . --export-release "Steam Frame Arm64"
    without a Steam Linux Runtime.
 4. Plug the piano into the headset and start KeySight from your library.
 
+**Piano over Wi-Fi:** the headset has a single USB port. So it can charge while you play, *Options → Piano over Wi-Fi*
+takes the notes from the network. Plug the piano into an Android phone, open the address KeySight shows in Chrome and allow MIDI; no app
+is needed. The page comes from the headset with a certificate of its own, so Chrome warns once. Or use RTP-MIDI (AppleMIDI): built
+into macOS, with programs for Windows, Linux and Android; it connects to the headset's address, port 5004.
+
 **More songs:** the **+** beside the search field opens the song sources: public git repositories with
 MIDI files or MusicXML. Search GitHub (only repositories with songs in them are shown), or type the address
 of any repository on GitHub, GitLab, Codeberg or another Forgejo / Gitea. KeySight fetches the list of files and then
