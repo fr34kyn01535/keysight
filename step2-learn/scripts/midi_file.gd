@@ -213,7 +213,8 @@ func _build_notes(events: Array) -> void:
 
 
 ## Determines left or right hand. Two or more tracks with notes: the track
-## with the highest average pitch is the right hand. One track: split
+## with the highest average pitch is the right hand; of two tracks the other
+## one is the left hand, however high it plays. One track: split
 ## per chord around middle C (note < 60 = left).
 func _assign_hands(track_notes: Dictionary) -> void:
 	if track_notes.size() >= 2:
@@ -232,7 +233,7 @@ func _assign_hands(track_notes: Dictionary) -> void:
 			if n["track"] == best_t:
 				n["hand"] = 1
 			else:
-				n["hand"] = 1 if avg[n["track"]] >= 64.0 else 0
+				n["hand"] = 1 if track_notes.size() > 2 and avg[n["track"]] >= 64.0 else 0
 		hand_rule = "per track (%d tracks)" % track_notes.size()
 	else:
 		for n in notes:

@@ -26,7 +26,7 @@ const HOP := 20.0             # the same finger on another key: the line is inte
 static var _combos := {}      # size of the chord -> all ascending finger combinations
 
 
-## Finger per note, in the order of `notes` ({pitch, start, end, hand}). 0 = none.
+## Finger per note, in the order of `notes` ({pitch, start, end, hand}). 0 = none (more than five notes in a chord).
 static func compute(notes: Array) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	out.resize(notes.size())
@@ -52,6 +52,7 @@ static func _groups(notes: Array, hand: int) -> Array:
 	var side := 1 if hand == 1 else -1
 	for g: Dictionary in groups:
 		g["idx"].sort_custom(func(a: int, b: int) -> bool: return notes[a]["pitch"] * side < notes[b]["pitch"] * side)
+		g["all"] = g["idx"].size()
 		if g["idx"].size() > 5:
 			g["idx"] = g["idx"].slice(0, 5)
 		var p := PackedInt32Array()

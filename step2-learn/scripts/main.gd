@@ -353,12 +353,19 @@ func _scan_songs() -> void:
 	dirs.append(OS.get_executable_path().get_base_dir().path_join("songs"))
 	dirs.append("user://songs")
 	DirAccess.make_dir_recursive_absolute("user://songs")
+	var files: Array[Dictionary] = []
 	for d in dirs:
-		for e in find_songs(d):
-			var s := MidiSong.load_file(e["path"])
-			songs.append(e["path"])
-			song_meta.append({"title": s.title, "dur": s.duration, "notes": s.notes.size(), "error": s.error,
-				"category": e["category"] if e["category"] != "" else OWN_SONGS})
+		files.append_array(find_songs(d))
+	# Reading them all takes seconds on the headset, so every core reads some.
+	song_meta.resize(files.size())
+	if not files.is_empty():
+		var read := func(i: int) -> void:
+			var s := MidiSong.load_file(files[i]["path"])
+			song_meta[i] = {"title": s.title, "dur": s.duration, "notes": s.notes.size(), "error": s.error,
+				"category": files[i]["category"] if files[i]["category"] != "" else OWN_SONGS}
+		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(read, files.size(), -1, true))
+	for e in files:
+		songs.append(e["path"])
 	_log("[songs] %d found; your own .mid in %s" % [songs.size(), OS.get_executable_path().get_base_dir().path_join("songs")])
 	_refresh_song_list()
 

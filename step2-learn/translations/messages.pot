@@ -512,6 +512,18 @@ msgstr ""
 msgid "Classical"
 msgstr ""
 
+msgid "Easy pieces"
+msgstr ""
+
+msgid "Baroque"
+msgstr ""
+
+msgid "Romantic"
+msgstr ""
+
+msgid "Ragtime"
+msgstr ""
+
 msgid "Christmas"
 msgstr ""
 

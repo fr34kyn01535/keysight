@@ -49,6 +49,11 @@ static func _simplify(s: MidiSong, level: int, hand: int) -> void:
 				i += 1
 			if h != melody and best["start_tick"] - last_tick < s.ticks_per_quarter() * 0.9:
 				continue
+			# A grace note and its main note: one of them is enough, the longer one.
+			if not kept.is_empty() and kept[-1]["hand"] == h and best["start"] - kept[-1]["start"] <= PracticeSession.CHORD_WINDOW:
+				if best["end"] - best["start"] <= kept[-1]["end"] - kept[-1]["start"]:
+					continue
+				kept.pop_back()
 			last_tick = best["start_tick"]
 			kept.append(best)
 	_set_notes(s, kept)

@@ -197,7 +197,8 @@ func _layout(notes: Array) -> void:
 				dur = mini(dur, starts[k + 1] - s16)
 			dur = clampi(dur, 1, bar_len * FINE - pos)
 			# Two thirds of a sixteenth is written as a sixteenth under a "3".
-			var triplet: bool = steps[st][floori((float(s16) / FINE + 0.1) / 2.0)] == FINE * 2 / 3
+			# (A note just before the eighth can be rounded into one that has no notes of its own.)
+			var triplet: bool = steps[st].get(floori((float(s16) / FINE + 0.1) / 2.0), FINE) == FINE * 2 / 3
 			var value := note_value(dur / float(FINE) * (1.5 if triplet else 1.0))
 			var heads: Array = []
 			for g in group:

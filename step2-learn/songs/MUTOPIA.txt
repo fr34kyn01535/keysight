@@ -1,0 +1,83 @@
+Pieces from the Mutopia Project, https://www.mutopiaproject.org/
+All of them were put into the public domain by the people who typeset them. Thank you!
+Changes: see tools/import_mutopia.py.
+
+20 Candour (Burgmuller): Mutopia-2013/01/12-202, typeset by Bas Wassink
+21 Arabesque (Burgmuller): Mutopia-2013/01/12-203, typeset by Bas Wassink
+22 Pastorale (Burgmuller): Mutopia-2013/01/12-218, typeset by Bas Wassink
+23 Innocence (Burgmuller): Mutopia-2013/01/12-214, typeset by Bas Wassink
+24 Progress (Burgmuller): Mutopia-2013/01/12-215, typeset by Bas Wassink
+25 The Clear Stream (Burgmuller): Mutopia-2013/01/12-216, typeset by Bas Wassink
+26 Gracefulness (Burgmuller): Mutopia-2013/01/12-217, typeset by Bas Wassink
+27 The Hunt (Burgmuller): Mutopia-2013/01/12-220, typeset by Bas Wassink
+28 Tender Flower (Burgmuller): Mutopia-2013/01/12-221, typeset by Bas Wassink
+29 The Wagtail (Burgmuller): Mutopia-2013/01/12-222, typeset by Bas Wassink
+30 The Farewell (Burgmuller): Mutopia-2013/01/12-223, typeset by Bas Wassink
+31 Consolation (Burgmuller): Mutopia-2013/01/12-224, typeset by Bas Wassink
+32 Styrienne (Burgmuller): Mutopia-2013/01/12-225, typeset by Bas Wassink
+33 Ballade (Burgmuller): Mutopia-2013/01/12-227, typeset by Bas Wassink
+34 Morning Prayer (Tchaikovsky): Mutopia-2015/07/09-2032, typeset by Rem Zolotykh
+35 March of the Wooden Soldiers (Tchaikovsky): Mutopia-2015/01/17-1806, typeset by Anonymous
+36 Old French Song (Tchaikovsky): Mutopia-2015/11/27-2080, typeset by David McNamara
+37 Of Foreign Lands and Peoples (Schumann): Mutopia-2006/01/01-354, typeset by Ying-Chun Liu
+38 Minuet in G, original (Petzold): Mutopia-2017/01/19-75, typeset by Allen Garvin
+39 Minuet in G minor (Petzold): Mutopia-2015/08/21-76, typeset by Allen Garvin
+40 Minuet in F (Bach notebook): Mutopia-2013/01/06-74, typeset by Allen Garvin
+41 Musette in D (Bach notebook): Mutopia-2013/01/06-79, typeset by Allen Garvin
+42 Prelude in C (Bach): Mutopia-2011/09/12-5, typeset by Tobias Erbsland
+43 Fugue in C (Bach): Mutopia-2013/03/22-4, typeset by Andreas Scherer
+44 Prelude in C minor (Bach): Mutopia-2006/07/02-550, typeset by Davide Castellone
+45 Invention no. 4 (Bach): Mutopia-2008/06/15-67, typeset by Allen Garvin
+46 Invention no. 8 (Bach): Mutopia-2008/06/15-61, typeset by Allen Garvin
+47 Invention no. 13 (Bach): Mutopia-2008/06/15-59, typeset by Allen Garvin
+48 Invention no. 14 (Bach): Mutopia-2008/06/15-72, typeset by Allen Garvin
+49 Les Sauvages (Rameau): Mutopia-2013/02/21-407, typeset by Ludovic Sardain
+50 Tambourin (Rameau): Mutopia-2015/01/17-487, typeset by Ludovic Sardain
+51 Pathetique, 2nd movement (Beethoven): Mutopia-2011/10/25-295, typeset by Chris Sawer
+52 Pathetique, 3rd movement (Beethoven): Mutopia-2013/01/08-296, typeset by Chris Sawer
+53 Pathetique, 1st movement (Beethoven): Mutopia-2009/09/13-299, typeset by Chris Sawer
+54 Appassionata, 3rd movement (Beethoven): Mutopia-2007/03/12-937, typeset by Stelios Samelis
+55 Sonata no. 20, 1st movement (Beethoven): Mutopia-2006/06/05-776, typeset by Stelios Samelis
+56 Sonata no. 20, 2nd movement (Beethoven): Mutopia-2006/06/05-777, typeset by Stelios Samelis
+57 Rage over a Lost Penny (Beethoven): Mutopia-2015/01/17-498, typeset by Magnus Lewis-Smith
+58 Turkish March (Mozart): Mutopia-2015/08/13-108, typeset by Rune Zedeler and Chris Sawer
+59 Sonata in A, theme (Mozart): Mutopia-2005/10/29-614, typeset by Stelios Samelis
+60 Sonatina op. 20 no. 1, 1st movement (Kuhlau): Mutopia-2013/02/21-232, typeset by Bas Wassink
+61 Sonatina op. 20 no. 1, 3rd movement (Kuhlau): Mutopia-2013/02/21-234, typeset by Bas Wassink
+62 Prelude in E minor (Chopin): Mutopia-2016/10/28-468, typeset by Magnus Lewis-Smith
+63 Prelude in A (Chopin): Mutopia-2015/01/17-470, typeset by Magnus Lewis-Smith
+64 Raindrop Prelude (Chopin): Mutopia-2015/01/16-471, typeset by Magnus Lewis-Smith
+65 Prelude in C minor (Chopin): Mutopia-2011/06/19-472, typeset by Magnus Lewis-Smith
+66 Minute Waltz (Chopin): Mutopia-2015/01/17-483, typeset by Magnus Lewis-Smith
+67 Waltz in B minor (Chopin): Mutopia-2013/03/23-511, typeset by Roland Goretzki
+68 Fantaisie-Impromptu (Chopin): Mutopia-2009/09/05-1693, typeset by Guy D. Lederfein
+69 Revolutionary Etude (Chopin): Mutopia-2018/05/15-743, typeset by Roland Goretzki
+70 Aeolian Harp Etude (Chopin): Mutopia-2013/03/23-489, typeset by Roland Goretzki
+71 Black Key Etude (Chopin): Mutopia-2007/02/11-926, typeset by Roland Goretzki
+72 Dreaming - Traumerei (Schumann): Mutopia-2005/12/27-504, typeset by Ying-Chun Liu
+73 Waltz in A flat (Brahms): Mutopia-2006/07/30-794, typeset by Brian D. Rude
+74 Intermezzo in A (Brahms): Mutopia-2013/03/23-535, typeset by Aron Fay
+75 Moment musical no. 3 (Schubert): Mutopia-2007/08/11-1023, typeset by Claude Chaudron
+76 Impromptu in E flat (Schubert): Mutopia-2008/09/28-1551, typeset by Ph. Raynaud
+77 Impromptu in A flat (Schubert): Mutopia-2008/09/28-1552, typeset by Ph. Raynaud
+78 Venetian Boat Song (Mendelssohn): Mutopia-2010/02/03-1741, typeset by Ryan Prince
+79 In the Hall of the Mountain King (Grieg): Mutopia-2013/12/07-1888, typeset by Coyau
+80 March of the Dwarfs (Grieg): Mutopia-2015/06/14-2014, typeset by Anonymous
+81 Wedding Day at Troldhaugen (Grieg): Mutopia-2006/06/17-781, typeset by David Whipple
+82 January (Tchaikovsky): Mutopia-2007/11/26-1171, typeset by Till Rettig
+83 Gymnopedie no. 1 (Satie): Mutopia-2014/12/14-37, typeset by Evin Robertson
+84 Gymnopedie no. 2 (Satie): Mutopia-2012/12/23-38, typeset by Evin Robertson
+85 Gymnopedie no. 3 (Satie): Mutopia-2012/12/23-39, typeset by Evin Robertson
+86 Clair de Lune (Debussy): Mutopia-2010/12/21-1778, typeset by Keith OHara
+87 Arabesque no. 1 (Debussy): Mutopia-2011/10/25-1777, typeset by Keith OHara
+88 The Entertainer (Joplin): Mutopia-2016/11/25-263, typeset by Chris Sawer
+89 Maple Leaf Rag (Joplin): Mutopia-2011/11/13-23, typeset by Chris Sawer
+90 The Easy Winners (Joplin): Mutopia-2013/01/08-352, typeset by Tom Harke
+91 Elite Syncopations (Joplin): Mutopia-2008/09/19-1540, typeset by Benjamin Bloomfield
+92 Pineapple Rag (Joplin): Mutopia-2014/01/12-1899, typeset by Coyau
+93 Peacherine Rag (Joplin): Mutopia-2007/10/29-335, typeset by Antonio Palamà
+94 Solace (Joplin): Mutopia-2015/01/25-482, typeset by Magnus Lewis-Smith
+95 Bethena (Joplin): Mutopia-2015/03/25-463, typeset by Magnus Lewis-Smith
+96 The St. Louis Rag (Turpin): Mutopia-2015/01/17-369, typeset by Stan Sanderson
+97 The Stars and Stripes Forever (Sousa): Mutopia-2017/11/06-626, typeset by Benjamin Bloomfield
+98 The Liberty Bell (Sousa): Mutopia-2005/11/09-625, typeset by Benjamin Bloomfield

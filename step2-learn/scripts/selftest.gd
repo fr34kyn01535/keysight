@@ -50,6 +50,11 @@ func _song_path(file: String) -> String:
 	return ""
 
 
+## Runs `what` for 0 .. count-1 on all cores.
+func _for_each(count: int, what: Callable) -> void:
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(what, count, -1, true))
+
+
 func _test_songs() -> void:
 	print("-- songs")
 	var files: Array = load("res://scripts/main.gd").find_songs("res://songs")
@@ -78,6 +83,14 @@ func _test_songs() -> void:
 			if s.notes[i]["start"] < s.notes[i - 1]["start"]:
 				sorted = false
 		_check(sorted, "sorted " + f)
+		var score := ScoreModel.new()
+		score.build(s, s.notes)
+		var heads := 0
+		for bar: Dictionary in score.bars:
+			for staff: Array in bar["staves"]:
+				for v: Dictionary in staff:
+					heads += v["heads"].size()
+		_check(heads == s.notes.size() and l > 0 and r > 0, "sheet music has every note, both hands play: " + f)
 	# Broken input must not crash.
 	var bad := MidiSong.new()
 	bad.parse(PackedByteArray([1, 2, 3]))
@@ -651,13 +664,17 @@ func _test_modifiers() -> void:
 
 func _test_variants() -> void:
 	print("-- level and length")
-	var ok := true
-	var least := 999
-	for e: Dictionary in load("res://scripts/main.gd").find_songs("res://songs"):
+	var files: Array = load("res://scripts/main.gd").find_songs("res://songs")
+	var fewest: Array[int] = []   # per song; 0 = something is wrong
+	fewest.resize(files.size())
+	_for_each(files.size(), func(at: int) -> void:
+		var e: Dictionary = files[at]
+		var ok := true
+		var least := 999
 		var full := MidiSong.load_file(e["path"])
 		for level in 3:
 			for length in 3:
-				for hand in [-1, 0, 1]:
+				for hand: int in [1] if level == SongVariant.FULL else [0, 1]:   # -1 is the same as 1 here
 					var s := MidiSong.load_file(e["path"])
 					SongVariant.apply(s, level, length, hand)
 					least = mini(least, s.notes.size())
@@ -675,7 +692,8 @@ func _test_variants() -> void:
 					if not fine:
 						print("     ", e["path"], " level ", level, " length ", length, " hand ", hand)
 					ok = ok and fine
-	_check(ok, "every song in every level and length (fewest notes: %d)" % least)
+		fewest[at] = least if ok else 0)
+	_check(fewest.min() > 0, "every song in every level and length (fewest notes: %d)" % fewest.min())
 	var a := MidiSong.load_file(_song_path("03 Ode to Joy (Beethoven).mid"))
 	SongVariant.apply(a, SongVariant.FULL, SongVariant.LONG)
 	var secs: Array[int] = []
@@ -737,10 +755,17 @@ func _test_fingering() -> void:
 		ok = ok and _fingers(scale, 1) == "123123412312345"
 	_check(ok, "major scales, right hand, as every method teaches them")
 	_check(_fingers([64, 64, 65, 67, 67, 65, 64, 62, 60, 60, 62, 64, 64, 62, 62], 1) == "334554321123322", "Ode to Joy")
-	var all := true
-	for e: Dictionary in load("res://scripts/main.gd").find_songs("res://songs"):
-		var song := MidiSong.load_file(e["path"])
+	var files: Array = load("res://scripts/main.gd").find_songs("res://songs")
+	var good: Array[bool] = []
+	good.resize(files.size())
+	_for_each(files.size(), func(at: int) -> void:
+		var song := MidiSong.load_file(files[at]["path"])
 		var f := Fingering.compute(song.notes)
-		for i in f.size():
-			all = all and f[i] >= 1 and f[i] <= 5
-	_check(all, "every note of every song gets a finger")
+		var none := {}   # a hand has no finger for the sixth note of a chord
+		for hand in 2:
+			for g: Dictionary in Fingering._groups(song.notes, hand):
+				if g["all"] > 5:
+					none[hand] = none.get(hand, 0) + g["all"] - 5
+		good[at] = f.size() == song.notes.size() and Array(f).all(func(x: int) -> bool: return x >= 0 and x <= 5) \
+			and f.count(0) == none.get(0, 0) + none.get(1, 0))
+	_check(not false in good, "every note of every song gets a finger (up to five in a chord)")

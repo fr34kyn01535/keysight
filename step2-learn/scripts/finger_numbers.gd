@@ -8,7 +8,7 @@ var keyboard: PianoKeyboard
 var highway: NoteHighway
 var _labels: Array[Label3D] = []
 var _notes: Array = []
-var _task := -1
+var _tasks: Array[int] = []
 var _song := 0                # which song the running calculation belongs to
 
 
@@ -32,22 +32,28 @@ func _init(k: PianoKeyboard, h: NoteHighway) -> void:
 
 ## The search takes a moment for long songs, so it runs beside the game.
 func set_notes(notes: Array) -> void:
-	finish()
+	_tasks = _tasks.filter(func(id: int) -> bool:   # finished ones have to be collected
+		if WorkerThreadPool.is_task_completed(id):
+			WorkerThreadPool.wait_for_task_completion(id)
+			return false
+		return true)
 	_song += 1
 	_notes = notes
 	var song := _song
 	var copy := []
 	for n: Dictionary in notes:
 		copy.append({"pitch": n["pitch"], "start": n["start"], "end": n["end"], "hand": n["hand"]})
-	_task = WorkerThreadPool.add_task(func() -> void:
-		_apply.call_deferred(Fingering.compute(copy), song))
+	_tasks.append(WorkerThreadPool.add_task(func() -> void:
+		if song == _song:   # not when another song was chosen in the meantime
+			_apply.call_deferred(Fingering.compute(copy), song)))
 
 
-## Waits for a running calculation (also needed before quitting).
+## Waits for running calculations (needed before quitting).
 func finish() -> void:
-	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
+	_song += 1
+	for id in _tasks:
+		WorkerThreadPool.wait_for_task_completion(id)
+	_tasks.clear()
 
 
 func _exit_tree() -> void:
