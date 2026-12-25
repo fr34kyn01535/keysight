@@ -848,8 +848,10 @@ func _test_sources() -> void:
 	page.host.logout()
 	page.host.github_api = "http://127.0.0.1:%d" % server.get_local_port()
 	page.host.github_login = page.host.github_api
+	for i in 3:
+		await get_tree().process_frame   # the tests before took one long frame, it would count as waiting for an answer
 	await page.search("chopin")
-	_check(page._box.get_child_count() == 1, "only repositories with songs are shown")
+	_check(page._box.get_child_count() == 1, "only repositories with songs are shown (%s)" % page._status.text)
 	_check("q=chopin%20midi" in seen[0] and not "Authorization" in seen[0], "searches without a login")
 	var r: Dictionary = await page.host.open(GitHost.parse("a/songs"), {"kind": "github", "branch": "main", "changed": "x", "licence": "", "text": ""})
 	_check(r["files"].size() == 1 and r["files"][0]["title"] == "One", "no links and no huge files among the songs")
