@@ -18,6 +18,9 @@ const AGREE := 0.010              # m between looks that count as the same place
 const SEARCH_AFTER := 20000       # ms without the piano until the wide search
 const SEARCH_EVERY := 15000       # ms
 const LOOKS := 8                  # so many are combined
+const FAR := 0.020                # m: the keys are plainly not on the piano
+const FAR_LOOKS := 3              # so many in a row that agree move them, whatever was seen before
+const MISSED_AFTER := 8000        # ms: missed so long though it was known, look around for it
 const IGNORE := 0.001             # m: not worth moving for
 
 enum { OFF, STARTING, NEEDS_PERMISSION, WAITING, RUNNING, FAILED }
@@ -44,6 +47,9 @@ var _searching := false           # the pictures are being looked through
 var _search_from := 0             # ms
 var _moved_at := -1000000         # ms, when the head last moved, for progress()
 var _logged_at := -1000000
+var lost_at := -1000000           # ms, see lost()
+var _far: Array = []              # the latest looks with both cameras that see the piano elsewhere
+var _far_at := -1000000           # ms
 var sure := false                 # seen since the start or lost()
 ## Where the piano usually is from a player's head; the search begins there.
 var usual := Transform3D(Basis.IDENTITY, Vector3(0, -0.45, -0.28))
@@ -67,6 +73,8 @@ func stop() -> void:
 ## The place may be completely wrong (headset put on again, new calibration): search again.
 func lost() -> void:
 	sure = false
+	lost_at = Time.get_ticks_msec()
+	_far.clear()
 	_looks.clear()
 	_seen_at = -1000000
 	_searched_at = -1000000
@@ -168,7 +176,7 @@ func _taken(pictures: Array) -> void:
 	_search_from = now
 	if not _looks.is_empty() and now - _seen_at < SEARCH_AFTER:
 		guess = _looks[-1]
-	if _misses >= (2 if sure else 1) and now - _seen_at > SEARCH_AFTER and now - _searched_at > (SEARCH_EVERY if sure else 2000):
+	if _misses >= (4 if sure else 1) and now - _seen_at > (MISSED_AFTER if sure else SEARCH_AFTER) and now - _searched_at > (SEARCH_EVERY if sure else 2000):
 		_searched_at = now
 		var guesses := [level(at) * usual]
 		if sure:
@@ -178,14 +186,36 @@ func _taken(pictures: Array) -> void:
 		_run(KeyboardFinder.find.bind(pictures, cams, guess), _found)
 
 
+## The cameras see the piano somewhere else than the keys are. Known from the first such look,
+## the keys move when more of them agree.
+func far_off() -> bool:
+	return sure and not _far.is_empty() and Time.get_ticks_msec() - _far_at < 8000
+
+
+## Takes note of a look; true when the piano has certainly been moved.
+func _is_far(at: Transform3D, keys_now: Transform3D) -> bool:
+	if ends_apart(at, keys_now) < FAR:
+		_far.clear()
+		return false
+	if not _far.is_empty() and ends_apart(at, _far[-1]) > AGREE:
+		_far.clear()
+	_far.append(at)
+	_far_at = Time.get_ticks_msec()
+	if log_line.is_valid() and _far.size() == 1:
+		log_line.call("[follow] the keys look %.0f mm off, looking again" % (ends_apart(at, keys_now) * 1000.0))
+	return _far.size() >= FAR_LOOKS
+
+
 ## How far the first search is, 0..1, and what the player should know or do: [value, text, waits for them].
 func progress() -> Array:
 	var now := Time.get_ticks_msec()
 	if state == STARTING:
 		return [0.05, "The cameras are starting.", false]
 	var value := 0.1 if _looks.is_empty() else 0.55     # two looks that agree are needed
+	if far_off():
+		value = 0.1 + 0.8 * _far.size() / FAR_LOOKS
 	if _thread != null and _searching:
-		value += 0.4 * (1.0 - exp((_search_from - now) / 2500.0))
+		value += (0.2 if far_off() else 0.4) * (1.0 - exp((_search_from - now) / 2500.0))
 		return [value, "Searching the picture for your piano ...", false]
 	if not _still_since(now - STILL_TIME):
 		_moved_at = now
@@ -241,6 +271,12 @@ func _found(r: Dictionary) -> void:
 		_looks.clear()   # being calibrated right now
 		return
 	keys_now = keys_now.orthonormalized()
+	if sure and r["cameras"] == 2:
+		if _is_far(_looks[-1], keys_now):
+			_looks = _far.duplicate()     # where it was before doesn't count any more
+			_far.clear()
+		elif not _far.is_empty():
+			_wait = 0.1
 	why = ""
 	_set_state(RUNNING)
 	var to := combine(_looks)

@@ -1071,3 +1071,9 @@ msgstr "Op de toetsen"
 
 msgid "Off"
 msgstr "Uit"
+
+msgid "The keys are not on your piano"
+msgstr "De toetsen liggen niet op je piano"
+
+msgid "The keys are in place."
+msgstr "De toetsen liggen goed."

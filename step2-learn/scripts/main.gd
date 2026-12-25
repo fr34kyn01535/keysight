@@ -265,6 +265,8 @@ func _build_scene() -> void:
 	ui = AppUI.new()
 	screen.add_ui(ui)
 	ui.action.connect(_on_ui)
+	notice = PlaceNotice.new(ui.theme)
+	camera.add_child(notice)
 
 	if not xr_active:
 		keyboard.position = Vector3(0, 0.75, -0.55)
@@ -983,8 +985,8 @@ func _nav_groups() -> Array:
 	# Left of the middle C: what you play. Right of it: how. The same thing is always on the same key.
 	var speed := ["SPEED", "%d%%" % roundi(session.speed * 100.0), false, [[-12, "-", "slower"], [-11, "+", "faster"]]]
 	var hand := ["HAND", {-1: "Both", 0: "Left", 1: "Right"}[session.practice_hand], false, [[-8, "", "hand"]]]
-	var level_key := ["LEVEL", ["Easy", "Medium", "Full"][level], false, [[-15, "", "next_level"]]]
-	var length_key := ["LENGTH", ["Short", "Normal", "Long"][length], false, [[-18, "", "next_length"]]]
+	var level_key := ["LEVEL", ["Easy", "Medium", "Full"][level], false, [[-14, "", "next_level"]]]
+	var length_key := ["LENGTH", ["Short", "Normal", "Long"][length], false, [[-17, "", "next_length"]]]
 	var mode := ["MODE", "Wait" if session.wait_mode else "Play along", false, [[3, "", "mode"]]]
 	var game := ["STYLE", {"arcade": "Arcade", "classic": "Classic", "": "Custom"}[_game()], false, [[6, "", "game_switch"]]]
 	var mods_right := []
@@ -1001,7 +1003,8 @@ func _nav_groups() -> Array:
 				return [["BACK", "", true, [[0, "", "leave"]]]]
 			return [["THAT'S RIGHT", "", true, [[0, "", "device_ok"]]]] if _device.get("stage", "") == "known" else []
 		"menu":
-			return [["CATEGORY", ui.songs.group if ui.songs.group != "" else "All", false, [[-21, "", "next_category"]]], length_key, level_key, speed, hand,
+			return [["SORTED BY", SongList.GROUPINGS.filter(func(g: Array) -> bool: return g[0] == ui.songs.by)[0][1], false, [[-23, "", "group_by"]]],
+				["CATEGORY", ui.songs.group if ui.songs.group != "" else "All", false, [[-20, "", "next_category"]]], length_key, level_key, speed, hand,
 				["SONG", "", false, [[-5, "<", "song_back"], [-4, ">", "song_next"]]], ["START", "", true, [[0, "", "restart"]]],
 				mode, game] + mods_right + [["SETTINGS", "", false, [[25, ">", "settings"]]]]
 		"results":
@@ -1018,8 +1021,7 @@ func _nav_groups() -> Array:
 func _nav_setting_groups() -> Array:
 	var switch := func(caption: String, on: bool, at: int, what: String) -> Array:
 		return [caption, "on" if on else "off", "on" if on else false, [[at, "", what]]]
-	var out := [["SORTED BY", SongList.GROUPINGS.filter(func(g: Array) -> bool: return g[0] == ui.songs.by)[0][1], false, [[-23, "", "group_by"]]],
-		["LANGUAGE", "English", false, [[-20, "", "lang"]]],
+	var out := [["LANGUAGE", "English", false, [[-20, "", "lang"]]],
 		["KEYS", KEY_ALPHA_NAMES[key_alpha_i], false, [[-16, "", "keys"]]],
 		["VOLUME", "%d%%" % roundi(piano.volume * 100.0), false, [[-12, "-", "vol_down"], [-11, "+", "vol_up"]]],
 		switch.call("SOUND", piano.enabled and piano.available(), -7, "sound"),
@@ -1443,6 +1445,30 @@ func _setup_follower() -> void:
 	_refresh_options()
 
 
+var notice: PlaceNotice
+
+
+## What is wrong with the place of the keys, "" for nothing. The page of the calibration and the
+## steps after the start say it themselves.
+func _place_problem() -> String:
+	if not _cameras_on() or calibrating or fine_tune or ui_state in ["calib", "setup", "step"]:
+		return ""
+	if follower.far_off():
+		return "The keys are not on your piano"
+	var since := Time.get_ticks_msec() - follower.lost_at
+	if not follower.sure and since > 1500 and since < 20000:   # not forever when it can't be seen
+		return "Where is your piano?"
+	return ""
+
+
+func _update_notice(delta: float) -> void:
+	if follower == null:
+		return
+	var what := _place_problem()
+	if what != "" or notice.visible:
+		notice.update(what, follower.progress(), follower.sure and not calibrating, delta)
+
+
 func _can_follow() -> bool:
 	return xr_active and HeadsetCameras.available()
 
@@ -1639,6 +1665,7 @@ func _finish_calibration() -> void:
 
 
 func _cancel_calibration() -> void:
+	follower.lost_at = -1000000   # and don't warn
 	_placed = true   # don't ask again
 	calibrating = false
 	fine_tune = false
@@ -1743,6 +1770,7 @@ func _process(delta: float) -> void:
 	if calibrating and ui_state == "calib" and _cameras_on():
 		var p := follower.progress()
 		ui.set_calib_progress(p[0], p[1], p[2], delta)
+	_update_notice(delta)
 	_nav_quiet += delta
 	key_nav.show_groups(_nav_groups())
 	if wifi.on:
@@ -2072,6 +2100,13 @@ func _test_state(st: String) -> void:
 			_start_lesson()
 		"look":
 			ui._show_tab("look")
+		"notice", "notice_done":
+			_start_lesson()
+			set_process(false)
+			for i in 60:
+				notice.update("The keys are not on your piano", [0.6, "Keep your head still, just for a moment.", true], false, 0.05)
+			if st == "notice_done":
+				notice.update("", [], true, 0.05)
 		"dock":
 			screen.top_level = true
 			screen.global_position += Vector3(0.6, 0.3, 0.4)

@@ -872,7 +872,7 @@ msgid "%d more, the search finds them"
 msgstr "%d weitere, die Suche findet sie"
 
 msgid "SORTED BY"
-msgstr "SORTIERT NACH"
+msgstr "GLIEDERUNG"
 
 msgid "Not found"
 msgstr "Nicht gefunden"
@@ -1071,3 +1071,9 @@ msgstr "Auf den Tasten"
 
 msgid "Off"
 msgstr "Aus"
+
+msgid "The keys are not on your piano"
+msgstr "Die Tasten liegen nicht auf dem Klavier"
+
+msgid "The keys are in place."
+msgstr "Die Tasten sitzen wieder."

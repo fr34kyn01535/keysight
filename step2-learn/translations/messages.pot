@@ -1072,3 +1072,9 @@ msgstr ""
 
 msgid "Off"
 msgstr ""
+
+msgid "The keys are not on your piano"
+msgstr ""
+
+msgid "The keys are in place."
+msgstr ""

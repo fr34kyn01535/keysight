@@ -171,6 +171,28 @@ func _test_follow() -> void:
 	_check(not PianoFollower.combine([seen.call(0.0)]).origin.is_finite() and not PianoFollower.combine([seen.call(0.0), seen.call(0.03)]).origin.is_finite(), "one look, or two that disagree: don't move")
 	_check(PianoFollower.ends_apart(PianoFollower.combine([seen.call(0.002), seen.call(0.05), seen.call(-0.002)]), piano) < 0.0001, "a wrong look in between is left out")
 	_check(PianoFollower.ends_apart(PianoFollower.combine([seen.call(0.1), seen.call(0.1), seen.call(0.0), seen.call(0.0)]), piano) < 0.0001, "piano moved: the newer looks count")
+	# The whole way of a look, with a piano that was moved by 6 cm.
+	var f := PianoFollower.new()
+	var at_keys := [piano]
+	f.state = PianoFollower.RUNNING
+	f.keys = func() -> Transform3D: return at_keys[0]
+	f.moved.connect(func(to: Transform3D) -> void: at_keys[0] = to)
+	var look := func(x: float, cameras: int) -> void:
+		f._latest = {"keys": at_keys[0], "head": Transform3D(Basis.IDENTITY, Vector3(0, 1.2, 0))}
+		f._found({"ok": true, "why": "", "at": seen.call(x), "cameras": cameras})
+	for i in 8:
+		look.call(0.0, 2)
+	_check(f.sure and not f.far_off(), "the piano is where the keys are: no warning")
+	look.call(0.06, 1)
+	_check(not f.far_off(), "one camera alone doesn't warn")
+	look.call(0.06, 2)
+	_check(f.far_off() and PianoFollower.ends_apart(at_keys[0], piano) < 0.0001, "both see it elsewhere: warns at once, moves nothing yet")
+	look.call(0.0, 2)
+	_check(not f.far_off(), "a wrong look: the warning goes away")
+	for i in 3:
+		look.call(0.06, 2)
+	_check(not f.far_off() and PianoFollower.ends_apart(at_keys[0], seen.call(0.06)) < 0.0001, "three that agree: the keys move there")
+	f.free()
 	var axes := {"plus_x": [-1, 0, 0], "plus_z": [0, 0, -1], "position": [0, 0, 0]}
 	var lens := {"cameraModel": "kb", "fx": 330, "fy": 330, "cx": 520, "cy": 510, "k1": 0, "k2": 0, "k3": 0, "k4": 0}
 	var cam := func(n: String, x: float) -> Dictionary: return {"sourceCamera": n, "intrinsics": [lens], "extrinsics": {"plus_x": [1, 0, 0], "plus_z": [0, 0, 1], "position": [x, 0, 0]}}
