@@ -33,6 +33,7 @@ func _ready() -> void:
 	_test_fingering()
 	_test_song_list()
 	_test_music_xml()
+	_test_next_keys()
 	_test_timing_popup()
 	_test_difficulty()
 	_test_search_progress()
@@ -928,6 +929,29 @@ func _test_music_xml() -> void:
 	bomb.close_file()
 	bomb.close()
 	_check(MidiSong.load_file("user://test.mxl").error != "", "a file that unpacks to something huge is refused")
+
+
+func _test_next_keys() -> void:
+	print("-- the keys to press next")
+	var kb := PianoKeyboard.new()
+	add_child(kb)
+	var hw := NoteHighway.new(kb)
+	kb.add_child(hw)
+	var list: Array[Dictionary] = []
+	for n: Array in [[0.0, 60, NoteHighway.HIT], [0.5, 64, NoteHighway.PENDING], [0.52, 67, NoteHighway.PENDING], [0.52, 40, NoteHighway.OTHER_HAND], [0.9, 72, NoteHighway.PENDING]]:
+		list.append({"start": n[0], "end": n[0] + 0.3, "pitch": n[1], "hand": 1, "state": n[2]})
+	hw.set_notes(list)
+	_check(hw.next_notes(0.1, 0, 2.0).map(func(n: Dictionary) -> int: return n["pitch"]) == [64, 67], "the open chord, not what the app plays")
+	var hints := hw.update_view(0.1, 0)
+	_check(hints[64][1] > 0.7 and hints[67][1] > 0.7 and hints[72][1] <= 0.45, "they stand out from the ones after them")
+	var plain := hw._mm.visible_instance_count
+	hw.burn = 4
+	hw.update_view(0.1, 0)
+	_check(hw._mm.visible_instance_count == plain + 4, "with a bonus they burn")
+	hw.show_next = false
+	hw.update_view(0.1, 0)
+	_check(hw._mm.visible_instance_count == plain - 2, "nothing of it without lit keys")
+	kb.free()
 
 
 func _test_timing_popup() -> void:

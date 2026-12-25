@@ -296,7 +296,7 @@ func _apply(note: int) -> void:
 	if _hint.has(note):
 		var h: Color = _hint[note][0]
 		var s: float = _hint[note][1]
-		var target := Color(h.r, h.g, h.b, maxf(0.75, base.a))
+		var target := Color(h.r, h.g, h.b, maxf(0.75 + 0.2 * clampf((s - 0.7) / 0.3, 0.0, 1.0), base.a))
 		c = base.lerp(target, clampf(s, 0.0, 1.0))
 		down = 0.002 * s
 	if _pressed.has(note):

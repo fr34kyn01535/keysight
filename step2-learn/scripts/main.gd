@@ -745,6 +745,7 @@ func _on_devices_changed(devices: PackedStringArray) -> void:
 # ---------------------------------------------------------------- steps after the start
 # 1. which piano is it (once per piano), 2. where is it, then the menu.
 
+var _demo_mult := 8               # for --state timing
 var _placed := false             # the place is known since the start
 var _device := {}                # being set up: {"stage", "low", "high", "sound_before"}
 
@@ -1727,6 +1728,8 @@ func _process(delta: float) -> void:
 		_play_other_hand()
 		if view_mode != 0 and session.song:
 			ui.score.set_cursor(score_model.pos16(session.song.seconds_to_ticks(session.t)))
+		highway.show_next = not _mod("no_hints")
+		highway.burn = session.mult if show_parts["bonus"] else 1
 		var hints := highway.update_view(session.t, session.cursor())
 		if _mod("no_hints"):
 			hints.clear()
@@ -1741,6 +1744,8 @@ func _process(delta: float) -> void:
 			_update_hud()
 	elif ui_state == "menu" and _preview_t != INF:
 		# The preview shows the notes as well, in the chosen look.
+		highway.show_next = true
+		highway.burn = 1
 		var shown := highway.update_view(session.notes[0]["start"] + _preview_t, 0)
 		for n in _hint_notes.keys():
 			if not shown.has(n):
@@ -2035,6 +2040,9 @@ func _test_state(st: String) -> void:
 			_on_ui("game", "arcade")
 			_on_ui("mode", false)
 			_start_lesson()
+			session.playing = false
+			session.t = session.notes[0]["start"] - 0.15
+			session.mult = _demo_mult
 			ui.show_timing(80.0)
 			ui._board._timing_age = 0.2
 			ui._board.set_process(false)

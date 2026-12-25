@@ -56,6 +56,9 @@ enum { PENDING, HIT, MISSED, OTHER_HAND }
 var keyboard: PianoKeyboard
 var notes: Array[Dictionary] = []
 var fading := false       # modifier: notes disappear before they reach the keys
+var show_next := true     # a frame around the keys to press next
+var burn := 1             # bonus: from 2 on the next keys are on fire, the higher the bigger
+const FLAMES := {1: 0.0, 2: 0.045, 4: 0.065, 8: 0.090}   # height in m
 var practice_hand := -1   # -1 both, 0 left, 1 right
 
 var _mm: MultiMesh
@@ -184,6 +187,26 @@ static func fade_alpha(height: float) -> float:
 	return clampf((height - 0.35) / 0.25, 0.0, 1.0)
 
 
+## The notes to press next: those of the first chord that is still open.
+func next_notes(t: float, cursor: int, until: float) -> Array:
+	var out := []
+	for i in range(cursor, notes.size()):
+		var n: Dictionary = notes[i]
+		if n["start"] > until or not out.is_empty() and n["start"] > out[0]["start"] + PracticeSession.CHORD_WINDOW:
+			break
+		if n["state"] == PENDING and n["start"] > t - 0.25:
+			out.append(n)
+	return out
+
+
+## Lying on a key: [x, z of the middle, width, length]. Of a white key the wide part in front.
+func key_face(pitch: int) -> Array:
+	if PianoKeyboard.is_black(pitch):
+		return [keyboard.local_x(pitch), -(PianoKeyboard.WHITE_LENGTH - PianoKeyboard.BLACK_LENGTH / 2.0), PianoKeyboard.BLACK_WIDTH - 0.002, PianoKeyboard.BLACK_LENGTH - 0.002]
+	var front := PianoKeyboard.WHITE_LENGTH - PianoKeyboard.BLACK_LENGTH - 0.0015
+	return [keyboard.local_x(pitch), -front / 2.0, PianoKeyboard.WHITE_WIDTH - 0.003, front - 0.002]
+
+
 ## Draws all notes around song time `t` and returns the key hints:
 ## { note: [colour, strength] }.
 func update_view(t: float, cursor: int) -> Dictionary:
@@ -248,10 +271,28 @@ func update_view(t: float, cursor: int) -> Dictionary:
 			var since := t - start
 			var puff := 1.0 + 0.8 * maxf(0.0, 1.0 - since / 0.18)
 			bursts.append([x, y0 + 0.004, z + 0.004, w * 3.2 * puff, 0.030 * puff, col.lightened(0.3), 1.0, 0.9])
+	var marks: Array = []
+	if show_next:
+		for n: Dictionary in next_notes(t, cursor, t + lookahead):
+			var pitch: int = n["pitch"]
+			var near := clampf(1.0 - (n["start"] - t) / lookahead, 0.0, 1.0)
+			var col := hand_color(n["hand"], false, pitch)
+			for other: int in hints:             # what comes after it steps back
+				if hints[other].size() < 3:
+					hints[other][1] = minf(hints[other][1], 0.45)
+			hints[pitch] = [col.lightened(0.2), 0.75 + 0.25 * near, true]
+			var face := key_face(pitch)
+			var y := PianoKeyboard.key_top_y(pitch) + 0.0015
+			marks.append([face[0], y, face[1], face[2], face[3], col, 1.0, 0.6 + 0.4 * near, 4.0])
+			var high: float = FLAMES.get(burn, 0.0) * (0.55 + 0.45 * near)
+			if high > 0.0:
+				var wide := PianoKeyboard.key_width(pitch) * 1.5
+				marks.append([face[0], y, _plane_z + 0.012, wide, high, col, 1.0, 0.95, 3.0])
+				marks.append([face[0], y, face[1], wide, high * 0.55, col, 1.0, 0.7, 3.0])
 	for s in _sparks:
 		var left: float = 1.0 - s[2] / s[3]
 		bursts.append([s[0].x, s[0].y, s[0].z, s[5], s[5], s[4], 1.0, left])
-	for item in beam_items + tiles + bursts:
+	for item in beam_items + tiles + marks + bursts:
 		if count >= _max_instances:
 			break
 		_put(count, item)
@@ -260,19 +301,23 @@ func update_view(t: float, cursor: int) -> Dictionary:
 	return hints
 
 
-## item = [x, bottom_y, z, width, height, colour, alpha, (strength)]
-## mode 0 = tile (bottom at y), 1 = beam, 2 = glow (centre at y).
+## item = [x, bottom_y, z, width, height, colour, alpha, (strength), (mode)]
+## mode 0 = tile (bottom at y), 1 = beam, 2 = glow (centre at y), 3 = flame (bottom at y), 4 = lying on a key.
 func _put(idx: int, item: Array) -> void:
 	var mode := 0.0
 	var strength := 1.0
 	if item.size() > 7:
 		strength = item[7]
 		mode = 1.0 if item[4] >= max_height - 0.001 else 2.0
+	if item.size() > 8:
+		mode = item[8]
 	var w: float = item[3]
 	var h: float = item[4]
 	var m := 0.014 * 2.0
-	var cy: float = item[1] + h / 2.0 if mode < 1.5 else item[1]
+	var cy: float = item[1] + h / 2.0 if mode < 1.5 or mode == 3.0 else item[1]
 	var tr := Transform3D(Basis.from_scale(Vector3(w + m, h + m, 1.0)), Vector3(item[0], cy, item[2]))
+	if mode == 4.0:
+		tr.basis = Basis(Vector3.RIGHT, -PI / 2.0) * tr.basis
 	_mm.set_instance_transform(idx, tr)
 	var c: Color = item[5]
 	_mm.set_instance_color(idx, Color(c.r, c.g, c.b, item[6]))
