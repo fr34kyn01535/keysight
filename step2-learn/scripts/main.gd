@@ -77,7 +77,7 @@ var _calib_before := Transform3D.IDENTITY
 var _offset := Vector4.ZERO      # x, y (height), z, yaw (degrees)
 var _has_calib := false
 var _check_place := true       # look again whether the keyboard is within reach
-var _front := 20.0               # the panel comes in front of the user if it is further off than this (degrees); <0 = leave it
+var _front := 35.0               # the panel comes in front of the user if it is further off than this (degrees); <0 = leave it
 var _head_was := Transform3D()   # to see how far a reset of the view moved everything
 var _reset_until := 0            # a reset was announced: it takes effect within this time
 var _keys_placed := false
@@ -193,7 +193,7 @@ func _setup_xr() -> void:
 		xr.pose_recentered.connect(func() -> void:
 			_log("[place] view reset by the headset")
 			_reset_until = Time.get_ticks_msec() + 1500
-			_front = 5.0
+			_front = 35.0
 			_on_put_on())
 	else:
 		print("[KeySight] No OpenXR, desktop mode.")
@@ -336,7 +336,7 @@ func _check_reset() -> void:
 	if turn == Transform3D():
 		return
 	_reset_until = 0
-	_front = 5.0
+	_front = 35.0
 	_check_place = true
 	if _has_calib:
 		_calib_base = turn * _calib_base
@@ -370,8 +370,11 @@ static func ahead_of(head: Transform3D) -> Transform3D:
 const PANEL_AHEAD := Vector3(0, 0.38, -0.30)   # from ahead_of: 75 cm away, its middle just below the eyes
 
 
-## The panel comes to the user; the keys stay on the piano. Back above the keys when a song starts.
+## The panel belongs above the keys. Only while they are somewhere else, or not found yet, it
+## comes to the user; the keys stay on the piano.
 func _panel_to_front(tolerance: float) -> void:
+	if _dock_tween:
+		_dock_tween.kill()
 	_layout_screen()
 	var head := camera.global_transform
 	if is_ahead(head, screen.global_position, tolerance):
@@ -379,6 +382,28 @@ func _panel_to_front(tolerance: float) -> void:
 	screen.top_level = true
 	screen.global_transform = ahead_of(head) * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-5.0)), PANEL_AHEAD)
 	_log("[place] panel in front of the user")
+
+
+var _dock_tween: Tween
+
+
+## The place of the piano is known now: back above the keys.
+func _panel_to_keys() -> void:
+	if not screen.top_level:
+		return
+	var from := screen.global_transform
+	_layout_screen()
+	var place := screen.transform
+	screen.top_level = true
+	screen.global_transform = from
+	if _dock_tween:
+		_dock_tween.kill()
+	_dock_tween = create_tween()
+	_dock_tween.tween_method(func(w: float) -> void:
+		if screen.top_level:     # not when it was put there in the meantime
+			screen.global_transform = from.interpolate_with(keyboard.global_transform * place, w), 0.0, 1.0, 0.7).set_trans(Tween.TRANS_SINE)
+	_dock_tween.tween_callback(_layout_screen)
+	_log("[place] panel above the keys")
 
 
 static func is_ahead(head: Transform3D, at: Vector3, tolerance: float) -> bool:
@@ -1504,6 +1529,7 @@ func _on_piano_found(at: Transform3D) -> void:
 		calibrating = false
 		keyboard.base_alpha = KEY_ALPHAS[key_alpha_i]
 		_next_step()
+	_panel_to_keys()
 	_log("[place] seen at %s, was %s" % [at.origin, before.origin])
 
 
@@ -1600,6 +1626,7 @@ func _finish_calibration() -> void:
 		_placed = true
 		follower.lost()
 		_save_calibration()
+		_panel_to_keys()
 		_calib_msg = tr("Calibrated with %d points: width %.1f cm (standard %.1f), fit %.1f mm.") % [
 			f["n"], f["width"] * 100.0, PianoKeyboard.nominal_width() * 100.0, f["rms"] * 1000.0]
 		_log("[calibration] " + _calib_msg)
@@ -2045,6 +2072,14 @@ func _test_state(st: String) -> void:
 			_start_lesson()
 		"look":
 			ui._show_tab("look")
+		"dock":
+			screen.top_level = true
+			screen.global_position += Vector3(0.6, 0.3, 0.4)
+			_panel_to_keys()
+			get_tree().create_timer(1.5).timeout.connect(func() -> void:
+				var at := screen.transform
+				_layout_screen()
+				_log("[demo] docked %s" % (not screen.top_level and at.is_equal_approx(screen.transform))))
 		"timing":
 			finger_mode = FingerNumbers.KEYS
 			_on_ui("game", "arcade")
