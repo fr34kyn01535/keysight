@@ -1029,3 +1029,33 @@ msgstr "Sluit de piano aan op een Android-telefoon in dezelfde wifi. Open daar C
 
 msgid "Search for more songs on GitHub"
 msgstr "Zoek meer liedjes op GitHub"
+
+msgid "The cameras are starting."
+msgstr "De camera's starten."
+
+msgid "Searching the picture for your piano ..."
+msgstr "Zoekt je piano in het beeld ..."
+
+msgid "Keep your head still, just for a moment."
+msgstr "Houd je hoofd even stil."
+
+msgid "Not found yet. Look at the middle of the keys, from about where you sit to play."
+msgstr "Nog niet gevonden. Kijk naar het midden van de toetsen, ongeveer vanaf je plek als je speelt."
+
+msgid "Good, stay like that ..."
+msgstr "Goed, blijf zo ..."
+
+msgid "Difficulty"
+msgstr "Niveau"
+
+msgid "Very easy"
+msgstr "Heel makkelijk"
+
+msgid "Hard"
+msgstr "Moeilijk"
+
+msgid "Very hard"
+msgstr "Heel moeilijk"
+
+msgid "Difficulty %d of 10: %s"
+msgstr "Niveau %d van 10: %s"

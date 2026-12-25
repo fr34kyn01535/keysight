@@ -33,6 +33,8 @@ func _ready() -> void:
 	_test_fingering()
 	_test_song_list()
 	_test_music_xml()
+	_test_difficulty()
+	_test_search_progress()
 	_test_wifi_piano()
 	await _test_sources()
 	print("=== SELF-TEST DONE: %s ===" % ("OK" if failures == 0 else "%d FAILED" % failures))
@@ -923,6 +925,38 @@ func _test_music_xml() -> void:
 	bomb.close_file()
 	bomb.close()
 	_check(MidiSong.load_file("user://test.mxl").error != "", "a file that unpacks to something huge is refused")
+
+
+func _test_difficulty() -> void:
+	print("-- difficulty")
+	var of := {}
+	for part: String in ["ode_to_joy", "fur_elise", "fantaisie"]:
+		for f: Dictionary in load("res://scripts/main.gd").find_songs("res://songs"):
+			if part in f["path"].get_file().to_lower().replace(" ", "_").replace("-", "_") and not of.has(part):
+				of[part] = SongDifficulty.rate(MidiSong.load_file(f["path"]).notes)
+	_check(of.size() == 3 and of["ode_to_joy"] <= 2 and of["fur_elise"] in [4, 5, 6] and of["fantaisie"] >= 9, "easy songs low, concert pieces high %s" % [of])
+	_check(SongDifficulty.rate([]) == 0 and SongDifficulty.name_of(1) == "Very easy" and SongDifficulty.name_of(10) == "Very hard", "names of the ratings")
+
+
+func _test_search_progress() -> void:
+	print("-- progress of the search for the piano")
+	var f := PianoFollower.new()
+	f.state = PianoFollower.STARTING
+	var start: Array = f.progress()
+	f.state = PianoFollower.WAITING
+	var now := Time.get_ticks_msec()
+	f._poses = [[now - 400, Transform3D()], [now - 50, Transform3D(Basis(), Vector3(0.05, 0, 0))], [now, Transform3D()]]
+	var moving: Array = f.progress()
+	f._moved_at = -1000000
+	f._poses = [[now - 400, Transform3D()], [now, Transform3D()]]
+	var still: Array = f.progress()
+	f._misses = 1
+	var missed: Array = f.progress()
+	f._misses = 0
+	f._looks = [Transform3D()]
+	var once: Array = f.progress()
+	_check(moving[2] and missed[2] and not still[2] and start[0] < moving[0] and moving[0] < still[0] and still[0] < once[0] and once[0] < 1.0, "says when to keep still and gets on: %s" % [[start[0], moving[0], still[0], once[0]]])
+	f.free()
 
 
 func _test_wifi_piano() -> void:

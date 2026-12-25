@@ -1029,3 +1029,33 @@ msgstr "Schließ das Klavier an ein Android-Handy im selben WLAN an. Öffne dort
 
 msgid "Search for more songs on GitHub"
 msgstr "Auf GitHub nach weiteren Liedern suchen"
+
+msgid "The cameras are starting."
+msgstr "Die Kameras starten."
+
+msgid "Searching the picture for your piano ..."
+msgstr "Suche dein Klavier im Bild ..."
+
+msgid "Keep your head still, just for a moment."
+msgstr "Halte den Kopf kurz still."
+
+msgid "Not found yet. Look at the middle of the keys, from about where you sit to play."
+msgstr "Noch nicht gefunden. Schau auf die Mitte der Tasten, etwa von deinem Platz beim Spielen aus."
+
+msgid "Good, stay like that ..."
+msgstr "Gut, bleib so ..."
+
+msgid "Difficulty"
+msgstr "Schwere"
+
+msgid "Very easy"
+msgstr "Sehr leicht"
+
+msgid "Hard"
+msgstr "Schwer"
+
+msgid "Very hard"
+msgstr "Sehr schwer"
+
+msgid "Difficulty %d of 10: %s"
+msgstr "Schwere %d von 10: %s"

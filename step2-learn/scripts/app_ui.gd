@@ -366,7 +366,7 @@ func _row(caption: String, content: Control) -> HBoxContainer:
 	return r
 
 
-## `texts`: [[text, size, stretch], ...] side by side on the button.
+## `texts`: [[text, size, stretch, colour or nothing], ...] side by side on the button.
 func fill_row(b: Button, texts: Array, as_is: bool) -> void:
 	var row := HBoxContainer.new()
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -386,6 +386,10 @@ func fill_row(b: Button, texts: Array, as_is: bool) -> void:
 		l.visible = t[0] != ""
 		if t[0].ends_with("%"):
 			l.add_theme_color_override("font_color", ACCENT)
+		if t.size() > 3:                             # the difficulty, in a column of its own
+			l.add_theme_color_override("font_color", t[3])
+			l.custom_minimum_size = Vector2(34, 0)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		row.add_child(l)
 	b.add_child(row)
 
@@ -958,6 +962,13 @@ func _build_calib() -> void:
 	v.add_child(_cal["steps"])
 	_cal["dots"] = _label("", "Big")
 	v.add_child(_cal["dots"])
+	_cal["bar"] = ProgressBar.new()
+	_cal["bar"].max_value = 1.0
+	_cal["bar"].step = 0.0
+	_cal["bar"].show_percentage = false
+	_cal["bar"].custom_minimum_size = Vector2(0, 26)
+	_cal["bar"].visible = false
+	v.add_child(_cal["bar"])
 	_cal["status"] = _label("", "", 30)
 	_cal["status"].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_cal["status"].size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -987,6 +998,9 @@ func _build_calib() -> void:
 
 ## n = number of points, ok = fit is good enough to save.
 func set_calib(title: String, steps: String, status: String, n: int, ok: bool, show_cancel := true, show_screen := false, other_way := "", show_done := true) -> void:
+	_cal["bar"].visible = false
+	_cal["bar"].value = 0.0
+	_cal["status"].add_theme_font_size_override("font_size", 30)
 	_cal["cameras"].visible = other_way != ""
 	_cal["cameras"].text = other_way
 	_cal["done"].visible = show_done
@@ -1003,6 +1017,16 @@ func set_calib(title: String, steps: String, status: String, n: int, ok: bool, s
 	_cal["dots"].add_theme_color_override("font_color", ACCENT if ok else AMBER)
 	_cal["cancel"].visible = show_cancel
 	_cal["screen_row"].visible = show_screen
+
+
+## While the cameras look for the piano. `waits`: it depends on the player.
+func set_calib_progress(value: float, text: String, waits: bool, delta: float) -> void:
+	var bar: ProgressBar = _cal["bar"]
+	bar.visible = true
+	bar.value = lerpf(bar.value, value, 1.0 - exp(-5.0 * delta))
+	_cal["status"].text = text
+	_cal["status"].add_theme_font_size_override("font_size", 40)
+	_cal["status"].add_theme_color_override("font_color", AMBER if waits else ACCENT)
 
 
 # ---------------------------------------------------------------- diagnostics

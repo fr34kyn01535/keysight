@@ -1,17 +1,17 @@
 class_name SongList
 extends VBoxContainer
-## The list of songs in the menu: a search field, three ways to group the songs, and the
+## The list of songs in the menu: a search field, four ways to group the songs, and the
 ## groups, of which one at a time is open. Only the rows you can see exist, so the list
 ## stays quick with thousands of songs.
 
 signal chosen(index: int)
 signal grouped(by: String, group: String)
 
-const GROUPINGS := [["genre", "Genre"], ["composer", "Composer"], ["source", "Source"]]
+const GROUPINGS := [["genre", "Genre"], ["composer", "Composer"], ["source", "Source"], ["hard", "Difficulty"]]
 const MAX_ROWS := 120
 const ACCENTS := {"a": "áàâäãåā", "e": "éèêëēě", "i": "íìîïī", "o": "óòôöõøōő", "u": "úùûüūůű", "c": "çćč", "n": "ñńň", "r": "ř", "s": "šśș", "z": "žźż", "y": "ýÿ", "ss": "ß", "l": "ł", "d": "đ"}
 
-var songs: Array = []          # [{title, composer, genre, source, dur, best}]
+var songs: Array = []          # [{title, composer, genre, source, dur, best, hard}]
 var by := "genre"
 var group := ""                # the open one; "" = none, then next / previous goes through all songs
 var query := ""
@@ -89,6 +89,8 @@ static func surname(composer: String) -> String:
 
 
 func group_of(s: Dictionary) -> String:
+	if by == "hard":
+		return SongDifficulty.name_of(s["hard"]) if s["hard"] > 0 else "Unknown"
 	var g: String = surname(s["composer"]) if by == "composer" else s[by]
 	return g if g != "" else "Unknown"
 
@@ -102,6 +104,8 @@ func groups() -> Array:
 	list.sort_custom(func(a: String, b: String) -> bool:
 		if (a == "Unknown") != (b == "Unknown"):
 			return b == "Unknown"
+		if by == "hard":
+			return SongDifficulty.NAMES.find(a) < SongDifficulty.NAMES.find(b)
 		return plain(a) < plain(b))
 	return list
 
@@ -119,6 +123,7 @@ func _matches(s: Dictionary, words: PackedStringArray) -> bool:
 func set_songs(list: Array) -> void:
 	songs = list
 	for s: Dictionary in songs:
+		s.get_or_add("hard", 0)
 		s["words"] = plain(" ".join([s["title"], s["composer"], s["genre"], tr(s["genre"]), s["source"]]))
 	_build()
 
@@ -207,6 +212,10 @@ func _build() -> void:
 		if not members.has(g):
 			members[g] = [] as Array[int]
 		members[g].append(i)
+	if by == "hard":
+		for g: String in members:
+			members[g].sort_custom(func(a: int, b: int) -> bool:
+				return songs[a]["hard"] < songs[b]["hard"] if songs[a]["hard"] != songs[b]["hard"] else a < b)
 	for g: String in groups():
 		var head := _button("", open_group.bind(g))
 		head.theme_type_variation = "GroupRow"
@@ -235,7 +244,7 @@ func _add_rows(list: Array[int]) -> void:
 		b.toggle_mode = true
 		b.set_pressed_no_signal(i == _selected)
 		b.custom_minimum_size = Vector2(0, 62)
-		_ui.fill_row(b, [[s["title"], 29, 1.0], [s["dur"], 25, 0.0], [s["best"], 25, 0.0]], true)
+		_ui.fill_row(b, [[str(s["hard"]) if s["hard"] > 0 else "–", 27, 0.0, SongDifficulty.color_of(s["hard"])], [s["title"], 29, 1.0], [s["dur"], 25, 0.0], [s["best"], 25, 0.0]], true)
 		_box.add_child(b)
 		_rows[i] = b
 	if from + MAX_ROWS < list.size():

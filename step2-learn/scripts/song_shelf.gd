@@ -48,7 +48,18 @@ static func check(bytes: PackedByteArray, path: String, repo: Dictionary, title:
 	if composer == "" and s.composer != "":
 		composer = s.composer
 	return {"error": "", "file": name, "title": title, "composer": composer, "source": repo["path"], "licence": repo.get("licence", ""),
-		"dur": s.duration, "notes": s.notes.size()}
+		"dur": s.duration, "notes": s.notes.size(), "hard": SongDifficulty.rate(s.notes)}
+
+
+## Songs kept before there was a rating get one.
+func rate_missing() -> void:
+	var todo := entries.values().filter(func(e: Dictionary) -> bool: return not e.has("hard"))
+	if todo.is_empty():
+		return
+	var work := func(i: int) -> void:
+		todo[i]["hard"] = SongDifficulty.rate(MidiSong.load_file(DIR.path_join(str(todo[i]["file"]).get_file())).notes)
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(work, todo.size(), -1, true))
+	save()
 
 
 func add(repo: Dictionary, path: String, entry: Dictionary) -> void:

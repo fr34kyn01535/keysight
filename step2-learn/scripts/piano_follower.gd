@@ -40,6 +40,9 @@ var _asked := 0
 var _seen_at := -1000000          # ms, when the piano was last found
 var _searched_at := -1000000      # ms, the last wide search
 var _misses := 0
+var _searching := false           # the pictures are being looked through
+var _search_from := 0             # ms
+var _moved_at := -1000000         # ms, when the head last moved, for progress()
 var _logged_at := -1000000
 var sure := false                 # seen since the start or lost()
 ## Where the piano usually is from a player's head; the search begins there.
@@ -123,6 +126,7 @@ func _process(delta: float) -> void:
 	if _wait <= 0.0 and _thread == null and (keys.call() as Transform3D).origin.is_finite() and _still_since(now - STILL_TIME):
 		_wait = EVERY
 		_asked = now
+		_searching = false
 		_run(cameras.take, _taken)
 
 
@@ -160,6 +164,8 @@ func _taken(pictures: Array) -> void:
 	var cams := cameras.cams.map(func(c: Dictionary) -> Dictionary: return {"lens": c["lens"], "at": at * (c["on_head"] as Transform3D)})
 	var guess := keys_now.orthonormalized()
 	var now := Time.get_ticks_msec()
+	_searching = true
+	_search_from = now
 	if not _looks.is_empty() and now - _seen_at < SEARCH_AFTER:
 		guess = _looks[-1]
 	if _misses >= (2 if sure else 1) and now - _seen_at > SEARCH_AFTER and now - _searched_at > (SEARCH_EVERY if sure else 2000):
@@ -170,6 +176,24 @@ func _taken(pictures: Array) -> void:
 		_run(KeyboardFinder.search.bind(pictures, cams, guesses), _found)
 	else:
 		_run(KeyboardFinder.find.bind(pictures, cams, guess), _found)
+
+
+## How far the first search is, 0..1, and what the player should know or do: [value, text, waits for them].
+func progress() -> Array:
+	var now := Time.get_ticks_msec()
+	if state == STARTING:
+		return [0.05, "The cameras are starting.", false]
+	var value := 0.1 if _looks.is_empty() else 0.55     # two looks that agree are needed
+	if _thread != null and _searching:
+		value += 0.4 * (1.0 - exp((_search_from - now) / 2500.0))
+		return [value, "Searching the picture for your piano ...", false]
+	if not _still_since(now - STILL_TIME):
+		_moved_at = now
+	if now - _moved_at < 500:                           # no flicker
+		return [value, "Keep your head still, just for a moment.", true]
+	if _misses > 0:
+		return [value, "Not found yet. Look at the middle of the keys, from about where you sit to play.", true]
+	return [value + 0.05, "Good, stay like that ...", false]
 
 
 func _pose_at(msec: int) -> Transform3D:
@@ -196,6 +220,10 @@ func _found(r: Dictionary) -> void:
 		var k: Transform3D = _latest["keys"]
 		log_line.call("[look] cameras %s; head %.4f %.4f %.4f turn %.5f %.5f %.5f %.5f; keys %.4f %.4f %.4f yaw %.5f" % [" | ".join(parts),
 			h.origin.x, h.origin.y, h.origin.z, turn.x, turn.y, turn.z, turn.w, k.origin.x, k.origin.y, k.origin.z, k.basis.get_euler().y])
+	# One camera close above a part of the keys can take the wrong edge for the front one. Moving
+	# the keys far takes both cameras.
+	if r["ok"] and sure and r["cameras"] < 2 and ends_apart((_latest["keys"] as Transform3D), level(r["at"])) > AGREE:
+		return
 	_misses = 0 if r["ok"] else _misses + 1
 	if not r["ok"]:
 		if r["why"] != why and log_line.is_valid():

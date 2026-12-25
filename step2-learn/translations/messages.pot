@@ -1030,3 +1030,33 @@ msgstr ""
 
 msgid "Search for more songs on GitHub"
 msgstr ""
+
+msgid "The cameras are starting."
+msgstr ""
+
+msgid "Searching the picture for your piano ..."
+msgstr ""
+
+msgid "Keep your head still, just for a moment."
+msgstr ""
+
+msgid "Not found yet. Look at the middle of the keys, from about where you sit to play."
+msgstr ""
+
+msgid "Good, stay like that ..."
+msgstr ""
+
+msgid "Difficulty"
+msgstr ""
+
+msgid "Very easy"
+msgstr ""
+
+msgid "Hard"
+msgstr ""
+
+msgid "Very hard"
+msgstr ""
+
+msgid "Difficulty %d of 10: %s"
+msgstr ""

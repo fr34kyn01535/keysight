@@ -451,13 +451,14 @@ func _scan_songs() -> void:
 	if not files.is_empty():
 		var read := func(i: int) -> void:
 			var s := MidiSong.load_file(files[i]["path"])
-			song_meta[i] = {"title": s.title, "dur": s.duration, "notes": s.notes.size(), "error": s.error,
+			song_meta[i] = {"title": s.title, "dur": s.duration, "notes": s.notes.size(), "error": s.error, "hard": SongDifficulty.rate(s.notes),
 				"genre": files[i]["category"] if files[i]["category"] != "" else OWN_SONGS, "composer": s.composer,
 				"source": OWN_SONGS if not files[i]["path"].begins_with("res://") else (s.source if s.source != "" else "KeySight")}
 		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(read, files.size(), -1, true))
 	for e in files:
 		songs.append(e["path"])
 	_own_count = songs.size()
+	shelf.rate_missing()
 	_add_loaded_songs()
 	_log("[songs] %d found; your own .mid in %s" % [songs.size(), OS.get_executable_path().get_base_dir().path_join("songs")])
 	_refresh_song_list()
@@ -471,7 +472,7 @@ func _add_loaded_songs() -> void:
 		var e: Dictionary = shelf.entries[k]
 		songs.append(SongShelf.DIR.path_join(e["file"].get_file()))
 		song_meta.append({"title": e["title"], "dur": e["dur"], "notes": e["notes"], "error": "", "genre": LOADED_SONGS,
-			"composer": e["composer"], "source": e["source"]})
+			"composer": e["composer"], "source": e["source"], "hard": int(e.get("hard", 0))})
 
 
 func _on_loaded_songs_changed() -> void:
@@ -497,7 +498,7 @@ func _refresh_song_list() -> void:
 		var best: float = scores.get_value("best", _score_key(i), -1.0)
 		list.append({"title": m["title"], "dur": PracticeSession._mmss(m["dur"]),
 			"best": ("%d%%" % roundi(best)) if best >= 0 else "",
-			"genre": m["genre"], "composer": m["composer"], "source": m["source"]})
+			"genre": m["genre"], "composer": m["composer"], "source": m["source"], "hard": m["hard"]})
 	ui.songs.set_songs(list)
 
 
@@ -627,6 +628,9 @@ func _select_song(i: int) -> void:
 		PracticeSession._mmss(s.duration), session.notes.size(), left, session.notes.size() - left]
 	if s.pedal.size() > 0:
 		info += tr("  ·  with pedal")
+	var hard := SongDifficulty.rate(session.notes)     # of the level that is chosen
+	if hard > 0:
+		info = tr("Difficulty %d of 10: %s") % [hard, tr(SongDifficulty.name_of(hard)).to_lower()] + "\n" + info
 	if s.error != "":
 		info = tr("Can't read: %s") % tr(s.error)
 	_song_info = info
@@ -1699,6 +1703,9 @@ func _process(delta: float) -> void:
 	if xr_active and Time.get_ticks_msec() - _start_msec > 1500:
 		_update_place()
 	_update_preview(delta)
+	if calibrating and ui_state == "calib" and _cameras_on():
+		var p := follower.progress()
+		ui.set_calib_progress(p[0], p[1], p[2], delta)
 	_nav_quiet += delta
 	key_nav.show_groups(_nav_groups())
 	if wifi.on:
@@ -2037,8 +2044,15 @@ func _test_state(st: String) -> void:
 				if session.done:
 					break
 			ui.set_calib("Calibrate", CALIB_STEPS, tr("3 points, fit 2.1 mm, width 121.7 cm. A few more keys spread out will be more accurate."), 3, true)
+		"search":
+			ui.set_calib("Where is your piano?", "Look at the keys, so that you see all of them, and keep your head still for a moment.\nTake your hands off the keys.",
+				"", -1, true, true, false, "Use the controller", false)
+			ui.show_state("calib")
+			ui.set_calib_progress(0.45, "Keep your head still, just for a moment.", true, 9.0)
 		"wifi":
 			_on_ui("wifi", null)
+		"difficulty":
+			ui.songs.set_grouping("hard", "Medium")
 		"typing":
 			ui.songs.set_grouping("composer")
 			ui.songs.pad.type("bach min")

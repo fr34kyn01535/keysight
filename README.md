@@ -101,6 +101,9 @@ takes the notes from the network. Plug the piano into an Android phone, open the
 is needed. On the phone you also choose where the sound comes from: headset, phone, both or neither. The page comes from the headset with a certificate of its own, so Chrome warns once. Or use RTP-MIDI (AppleMIDI): built
 into macOS, with programs for Windows, Linux and Android; it connects to the headset's address, port 5004.
 
+**Difficulty:** every song has a rating from 1 to 10, worked out from its notes: speed, chords, jumps, and how much the hands do
+different things in the hardest passages. In the song's details it is that of the chosen level. The list can be sorted by it.
+
 **More songs:** *Search for more songs on GitHub* below the song list opens the song sources: public git repositories with
 MIDI files or MusicXML. Search GitHub (only repositories with songs in them are shown), or type the address
 of any repository on GitHub, GitLab, Codeberg or another Forgejo / Gitea. KeySight fetches the list of files and then
