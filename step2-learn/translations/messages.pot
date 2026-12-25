@@ -33,9 +33,6 @@ msgstr ""
 msgid "PRACTICE SPEED"
 msgstr ""
 
-msgid "VIEW"
-msgstr ""
-
 msgid "Falling"
 msgstr ""
 
@@ -647,9 +644,6 @@ msgstr ""
 msgid "BONUS"
 msgstr ""
 
-msgid "Finger numbers"
-msgstr ""
-
 msgid "Follow the piano"
 msgstr ""
 
@@ -1065,4 +1059,16 @@ msgid "Too early"
 msgstr ""
 
 msgid "Too late"
+msgstr ""
+
+msgid "FINGER NUMBERS"
+msgstr ""
+
+msgid "Falling notes"
+msgstr ""
+
+msgid "On the keys"
+msgstr ""
+
+msgid "Off"
 msgstr ""

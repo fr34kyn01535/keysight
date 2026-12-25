@@ -861,7 +861,7 @@ func _on_put_on() -> void:
 
 var key_nav: KeyNav
 var finger_numbers: FingerNumbers
-var fingers_on := false
+var finger_mode := FingerNumbers.OFF
 var _fingers_done := false      # fingers are worked out for this song
 var _mouse_note := -1
 var _pause_keys_free := false     # the song doesn't use the two lowest white keys
@@ -918,9 +918,13 @@ func _on_note_on(note: int, vel: int, _ch: int) -> void:
 
 func _update_fingers() -> void:
 	var preview := ui_state == "menu" and _preview_t != INF
-	finger_numbers.visible = fingers_on and not session.notes.is_empty() and (preview or ui_state == "lesson")
+	finger_numbers.visible = finger_mode != FingerNumbers.OFF and not session.notes.is_empty() and (preview or ui_state == "lesson")
 	if not finger_numbers.visible:
 		return
+	# Keys that give no hints don't show numbers either.
+	var keys := finger_mode == FingerNumbers.KEYS and not _mod("no_hints")
+	if finger_numbers.on_keys != keys:
+		finger_numbers.on_keys = keys
 	if not _fingers_done:
 		_fingers_done = true
 		finger_numbers.set_notes(session.notes)
@@ -997,7 +1001,7 @@ func _nav_setting_groups() -> Array:
 		["SEARCH", "", false, [[-3, "", "search"]]],
 		["BACK", "", true, [[0, "", "settings_back"]]],
 		switch.call("PREVIEW", preview_on, 5, "preview"),
-		switch.call("FINGERS", fingers_on, 9, "fingers")]
+		["FINGERS", FingerNumbers.NAMES[finger_mode], "on" if finger_mode > 0 else false, [[9, "", "next_fingers"]]]]
 	out.append(["MORE SONGS", "", false, [[25, "", "sources"]]])
 	if xr_active:
 		out.append(switch.call("ROOM", passthrough_on, 13, "pass"))
@@ -1035,6 +1039,7 @@ func _on_key_nav(what: String) -> void:
 		"group_by":
 			var ways := SongList.GROUPINGS.map(func(g: Array) -> String: return g[0])
 			ui.songs.set_grouping(ways[(ways.find(ui.songs.by) + 1) % ways.size()])
+		"next_fingers": _on_ui("fingers", (finger_mode + 1) % 3)
 		"next_level": _on_ui("level", (level + 1) % 3)
 		"next_length": _on_ui("length", (length + 1) % 3)
 		"vol_up": _on_ui("volume", 0.1)
@@ -1190,7 +1195,9 @@ func _on_ui(id: String, arg: Variant) -> void:
 			_set_state(ui_state)
 			_show_look()
 		"part": show_parts[arg] = not show_parts[arg]
-		"fingers": fingers_on = not fingers_on
+		"fingers":
+			finger_mode = arg
+			_show_look()
 		"allow_mods":
 			allow_mods = not allow_mods
 			highway.fading = _mod("fading")
@@ -1293,7 +1300,7 @@ func _refresh_options() -> void:
 		"sound": piano.enabled and piano.available(), "sound_disabled": not piano.available(),
 		"bpm": session.song.bpm() if session.song else 120.0,
 		"look": _look(),
-		"game": _game(), "fingers": fingers_on, "allow_mods": allow_mods, "parts": show_parts, "level": level, "length": length,
+		"game": _game(), "fingers": finger_mode, "allow_mods": allow_mods, "parts": show_parts, "level": level, "length": length,
 		"preview": preview_on, "mods": mods, "volume": piano.volume,
 		"hz_text": _hz_text(),
 		"hz_disabled": not xr_active,
@@ -1729,7 +1736,7 @@ func _process(delta: float) -> void:
 		if view_mode != 0 and session.song:
 			ui.score.set_cursor(score_model.pos16(session.song.seconds_to_ticks(session.t)))
 		highway.show_next = not _mod("no_hints")
-		highway.burn = session.mult if show_parts["bonus"] else 1
+		highway.bonus = session.mult if show_parts["bonus"] else 1
 		var hints := highway.update_view(session.t, session.cursor())
 		if _mod("no_hints"):
 			hints.clear()
@@ -1745,7 +1752,7 @@ func _process(delta: float) -> void:
 	elif ui_state == "menu" and _preview_t != INF:
 		# The preview shows the notes as well, in the chosen look.
 		highway.show_next = true
-		highway.burn = 1
+		highway.bonus = 1
 		var shown := highway.update_view(session.notes[0]["start"] + _preview_t, 0)
 		for n in _hint_notes.keys():
 			if not shown.has(n):
@@ -1939,7 +1946,7 @@ func _save_settings() -> void:
 	for m in MODIFIERS:
 		cfg.set_value("modifiers", m, mods.get(m, false))
 	cfg.set_value("game", "modifiers", allow_mods)
-	cfg.set_value("game", "fingers", fingers_on)
+	cfg.set_value("game", "fingers", finger_mode)
 	for k: String in show_parts:
 		cfg.set_value("game", k, show_parts[k])
 	cfg.set_value("game", "level", level)
@@ -1979,7 +1986,7 @@ func _load_settings() -> void:
 	for m in MODIFIERS:
 		mods[m] = cfg.get_value("modifiers", m, false)
 	allow_mods = cfg.get_value("game", "modifiers", true)
-	fingers_on = cfg.get_value("game", "fingers", cfg.get_value("modifiers", "fingers", false))   # was a modifier for a short time
+	finger_mode = clampi(int(cfg.get_value("game", "fingers", 0)), 0, 2)   # was only on or off before
 	for k: String in show_parts:
 		show_parts[k] = cfg.get_value("game", k, show_parts[k])
 	level = clampi(cfg.get_value("game", "level", SongVariant.FULL), 0, 2)
@@ -2036,7 +2043,10 @@ func _test_state(st: String) -> void:
 	match st:
 		"lesson":
 			_start_lesson()
+		"look":
+			ui._show_tab("look")
 		"timing":
+			finger_mode = FingerNumbers.KEYS
 			_on_ui("game", "arcade")
 			_on_ui("mode", false)
 			_start_lesson()

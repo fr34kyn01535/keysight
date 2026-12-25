@@ -46,7 +46,6 @@ var _explain_text: Label
 var _focus: Button            # chosen with the piano or the arrow keys
 var _ring: Panel
 var _allow_btn: Button
-var _fingers_btn: Button
 var _part_btns := {}
 var _game_text: Label
 var _board: ComboBoard
@@ -634,18 +633,22 @@ func _pictures(kind: String, texts: Array, id: String, key: String, height: int,
 
 
 func _build_look(box: VBoxContainer) -> void:
-	box.add_child(_label("VIEW", "Caption"))
-	box.add_child(_pictures("view", ["Falling", "Score", "Both"], "view", "", 128))
+	box.add_child(_pictures("view", ["Falling", "Score", "Both"], "view", "", 92))
 	box.add_child(_label("COLOURS", "Caption"))
-	box.add_child(_pictures("palette", ["", "", "", "", "", ""], "look", "palette", 54))
+	box.add_child(_pictures("palette", ["", "", "", "", "", ""], "look", "palette", 48))
 	box.add_child(_label("NOTES", "Caption"))
-	box.add_child(_pictures("style", ["", "", "", ""], "look", "style", 66))
+	box.add_child(_pictures("style", ["", "", "", ""], "look", "style", 56))
 	var row := []
 	for e in [["glow", "Glow"], ["beams", "Beams"], ["sparks", "Sparks"]]:
 		_look_btns[e[0]] = _toggle(e[1], "look_toggle", e[0])
 		row.append(_look_btns[e[0]])
 	row.append(_button("Random", "look_random"))
-	box.add_child(_stretch(_buttons(row), 60, 23))
+	box.add_child(_stretch(_buttons(row), 50, 23))
+	box.add_child(_label("FINGER NUMBERS", "Caption"))
+	var ways := []
+	for i in FingerNumbers.NAMES.size():
+		ways.append([i, FingerNumbers.NAMES[i]])
+	box.add_child(_stretch(_segmented("fingers", ways), 50, 23))
 
 
 func refresh_look() -> void:
@@ -672,13 +675,11 @@ func _build_options(box: VBoxContainer) -> void:
 	_wifi_btn = _toggle("Piano over Wi-Fi", "wifi")
 	box.add_child(_buttons([_follow_btn, _wifi_btn]))
 	_preview_btn = _toggle("Song preview", "preview")
-	_fingers_btn = _toggle("Finger numbers", "fingers")
-	box.add_child(_buttons([_preview_btn, _fingers_btn]))
 	_allow_btn = _toggle("Allow modifiers", "allow_mods")
+	box.add_child(_buttons([_preview_btn, _allow_btn]))
 	for e in [["streak", "Notes in a row"], ["points", "Points"], ["bonus", "Bonus meter"]]:
 		_part_btns[e[0]] = _toggle(e[1], "part", e[0])
-	box.add_child(_buttons([_allow_btn, _part_btns["streak"]]))
-	box.add_child(_buttons([_part_btns["points"], _part_btns["bonus"]]))
+	box.add_child(_buttons([_part_btns["streak"], _part_btns["points"], _part_btns["bonus"]]))
 	for row in box.get_children():
 		if row is HBoxContainer:
 			_stretch(row, 45, 23)
@@ -687,6 +688,8 @@ func _build_options(box: VBoxContainer) -> void:
 				b.clip_text = true
 	box.add_theme_constant_override("separation", 7)
 	_sound_btn.size_flags_stretch_ratio = 1.6
+	_part_btns["streak"].size_flags_stretch_ratio = 1.7
+	_part_btns["bonus"].size_flags_stretch_ratio = 1.3
 
 
 func set_selected(i: int, title: String, info: String) -> void:
@@ -714,7 +717,8 @@ func set_options(o: Dictionary) -> void:
 			_seg[g[0]][i].set_pressed_no_signal(str(["arcade", "classic"][i]) == g[1] if g[0] == "game" else i == g[1])
 	_game_text.text = {"arcade": "Points, bonus and sparks, no sheet music", "classic": "Sheet music, calm, no modifiers"}.get(o["game"], "Your own mix (see Look and Options)")
 	_allow_btn.set_pressed_no_signal(o["allow_mods"])
-	_fingers_btn.set_pressed_no_signal(o["fingers"])
+	for k: int in _seg["fingers"]:
+		_seg["fingers"][k].set_pressed_no_signal(k == o["fingers"])
 	for k: String in _part_btns:
 		_part_btns[k].set_pressed_no_signal(o["parts"][k])
 	_board.parts = o["parts"]

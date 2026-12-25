@@ -57,8 +57,9 @@ var keyboard: PianoKeyboard
 var notes: Array[Dictionary] = []
 var fading := false       # modifier: notes disappear before they reach the keys
 var show_next := true     # a frame around the keys to press next
-var burn := 1             # bonus: from 2 on the next keys are on fire, the higher the bigger
-const FLAMES := {1: 0.0, 2: 0.045, 4: 0.065, 8: 0.090}   # height in m
+var bonus := 1            # from 2 on sparks trickle down on the next keys, more with every step
+const TRICKLE := {2: 10.0, 4: 18.0, 8: 30.0}   # sparks per second and key
+var _next: Array = []     # [pitch, hand, height of the note above the key]
 var practice_hand := -1   # -1 both, 0 left, 1 right
 
 var _mm: MultiMesh
@@ -162,7 +163,27 @@ func celebrate() -> void:
 		burst(24 + i * 3 + randi_range(0, 2), i % 2, 110, 0.45)
 
 
+## Fine sparks that fall from the note, or from just above a key that is due, onto the key.
+func _trickle(delta: float) -> void:
+	if not sparks or not TRICKLE.has(bonus):
+		return
+	for k: Array in _next:
+		if randf() > TRICKLE[bonus] * delta:
+			continue
+		var from := maxf(k[2], 0.05)
+		var fall := randf_range(0.10, 0.18)
+		var width := PianoKeyboard.key_width(k[0])
+		var at := Vector3(keyboard.local_x(k[0]) + randf_range(-0.4, 0.4) * width, _base_y + from, _plane_z + randf_range(0.004, 0.02))
+		# They are gone when they reach the key: from = fall * life + 0.35 * life^2 (see _process)
+		var life := (sqrt(fall * fall + 1.4 * from) - fall) / 0.7
+		if _sparks.size() >= MAX_SPARKS:
+			_sparks.pop_front()
+		_sparks.append([at, Vector3(randf_range(-0.01, 0.01), -fall, randf_range(0.0, 0.03)), 0.0, life,
+			hand_color(k[1], false, k[0]).lerp(Color(1.0, 0.92, 0.7), 0.6), randf_range(0.0045, 0.008)])
+
+
 func _process(delta: float) -> void:
+	_trickle(delta)
 	for i in range(_sparks.size() - 1, -1, -1):
 		var s: Array = _sparks[i]
 		s[2] += delta
@@ -272,6 +293,7 @@ func update_view(t: float, cursor: int) -> Dictionary:
 			var puff := 1.0 + 0.8 * maxf(0.0, 1.0 - since / 0.18)
 			bursts.append([x, y0 + 0.004, z + 0.004, w * 3.2 * puff, 0.030 * puff, col.lightened(0.3), 1.0, 0.9])
 	var marks: Array = []
+	_next.clear()
 	if show_next:
 		for n: Dictionary in next_notes(t, cursor, t + lookahead):
 			var pitch: int = n["pitch"]
@@ -283,12 +305,8 @@ func update_view(t: float, cursor: int) -> Dictionary:
 			hints[pitch] = [col.lightened(0.2), 0.75 + 0.25 * near, true]
 			var face := key_face(pitch)
 			var y := PianoKeyboard.key_top_y(pitch) + 0.0015
-			marks.append([face[0], y, face[1], face[2], face[3], col, 1.0, 0.6 + 0.4 * near, 4.0])
-			var high: float = FLAMES.get(burn, 0.0) * (0.55 + 0.45 * near)
-			if high > 0.0:
-				var wide := PianoKeyboard.key_width(pitch) * 1.5
-				marks.append([face[0], y, _plane_z + 0.012, wide, high, col, 1.0, 0.95, 3.0])
-				marks.append([face[0], y, face[1], wide, high * 0.55, col, 1.0, 0.7, 3.0])
+			marks.append([face[0], y, face[1], face[2], face[3], col, 1.0, 0.6 + 0.4 * near, 3.0])
+			_next.append([pitch, n["hand"], maxf(0.0, n["start"] - t) * FALL_SPEED])
 	for s in _sparks:
 		var left: float = 1.0 - s[2] / s[3]
 		bursts.append([s[0].x, s[0].y, s[0].z, s[5], s[5], s[4], 1.0, left])
@@ -302,7 +320,7 @@ func update_view(t: float, cursor: int) -> Dictionary:
 
 
 ## item = [x, bottom_y, z, width, height, colour, alpha, (strength), (mode)]
-## mode 0 = tile (bottom at y), 1 = beam, 2 = glow (centre at y), 3 = flame (bottom at y), 4 = lying on a key.
+## mode 0 = tile (bottom at y), 1 = beam, 2 = glow (centre at y), 3 = lying on a key.
 func _put(idx: int, item: Array) -> void:
 	var mode := 0.0
 	var strength := 1.0
@@ -314,9 +332,9 @@ func _put(idx: int, item: Array) -> void:
 	var w: float = item[3]
 	var h: float = item[4]
 	var m := 0.014 * 2.0
-	var cy: float = item[1] + h / 2.0 if mode < 1.5 or mode == 3.0 else item[1]
+	var cy: float = item[1] + h / 2.0 if mode < 1.5 else item[1]
 	var tr := Transform3D(Basis.from_scale(Vector3(w + m, h + m, 1.0)), Vector3(item[0], cy, item[2]))
-	if mode == 4.0:
+	if mode == 3.0:
 		tr.basis = Basis(Vector3.RIGHT, -PI / 2.0) * tr.basis
 	_mm.set_instance_transform(idx, tr)
 	var c: Color = item[5]
@@ -325,5 +343,6 @@ func _put(idx: int, item: Array) -> void:
 
 
 func clear() -> void:
+	_next.clear()
 	_sparks.clear()
 	_mm.visible_instance_count = 0

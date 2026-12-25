@@ -32,9 +32,6 @@ msgstr "Rechts"
 msgid "PRACTICE SPEED"
 msgstr "ÜBUNGSTEMPO"
 
-msgid "VIEW"
-msgstr "ANSICHT"
-
 msgid "Falling"
 msgstr "Fallend"
 
@@ -646,9 +643,6 @@ msgstr "PUNKTE"
 msgid "BONUS"
 msgstr "BONUS"
 
-msgid "Finger numbers"
-msgstr "Fingerzahlen"
-
 msgid "Follow the piano"
 msgstr "Klavier folgen"
 
@@ -1065,3 +1059,15 @@ msgstr "Zu früh"
 
 msgid "Too late"
 msgstr "Zu spät"
+
+msgid "FINGER NUMBERS"
+msgstr "FINGERZAHLEN"
+
+msgid "Falling notes"
+msgstr "Fallende Noten"
+
+msgid "On the keys"
+msgstr "Auf den Tasten"
+
+msgid "Off"
+msgstr "Aus"

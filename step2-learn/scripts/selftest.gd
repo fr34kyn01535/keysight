@@ -945,9 +945,28 @@ func _test_next_keys() -> void:
 	var hints := hw.update_view(0.1, 0)
 	_check(hints[64][1] > 0.7 and hints[67][1] > 0.7 and hints[72][1] <= 0.45, "they stand out from the ones after them")
 	var plain := hw._mm.visible_instance_count
-	hw.burn = 4
-	hw.update_view(0.1, 0)
-	_check(hw._mm.visible_instance_count == plain + 4, "with a bonus they burn")
+	hw.bonus = 8
+	hw._next = [[60, 1, 0.1]]
+	for i in 100:
+		hw._process(0.02)
+	var low := hw._sparks.map(func(s: Array) -> float: return s[0].y)
+	_check(hw._sparks.size() > 5 and low.min() > hw._base_y - 0.01 and low.max() <= hw._base_y + 0.1, "with a bonus sparks trickle down as far as the key")
+	hw.bonus = 1
+	for i in 100:
+		hw._process(0.02)
+	_check(hw._sparks.is_empty(), "none without a bonus")
+	var fn := FingerNumbers.new(kb, hw)
+	kb.add_child(fn)
+	for n in list:
+		n["finger"] = 2
+	fn._notes = list
+	fn.on_keys = true
+	fn.update(0.1, 0)
+	var on := fn._labels.filter(func(l: Label3D) -> bool: return l.visible)
+	_check(on.size() == 3 and on[0].position == fn.key_spot(64) and on[0].modulate.a == 1.0 and on[2].modulate.a < 0.5, "finger numbers on the keys, the later ones fainter")
+	fn.on_keys = false
+	fn.update(0.1, 0)
+	_check(fn._labels[0].visible and fn._labels[0].position.z < -0.1 and fn._labels[2].modulate.a == 1.0, "or on the falling notes")
 	hw.show_next = false
 	hw.update_view(0.1, 0)
 	_check(hw._mm.visible_instance_count == plain - 2, "nothing of it without lit keys")

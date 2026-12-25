@@ -32,9 +32,6 @@ msgstr "Rechts"
 msgid "PRACTICE SPEED"
 msgstr "OEFENTEMPO"
 
-msgid "VIEW"
-msgstr "BEELD"
-
 msgid "Falling"
 msgstr "Vallend"
 
@@ -646,9 +643,6 @@ msgstr "PUNTEN"
 msgid "BONUS"
 msgstr "BONUS"
 
-msgid "Finger numbers"
-msgstr "Vingercijfers"
-
 msgid "Follow the piano"
 msgstr "Piano volgen"
 
@@ -1065,3 +1059,15 @@ msgstr "Te vroeg"
 
 msgid "Too late"
 msgstr "Te laat"
+
+msgid "FINGER NUMBERS"
+msgstr "VINGERNUMMERS"
+
+msgid "Falling notes"
+msgstr "Vallende noten"
+
+msgid "On the keys"
+msgstr "Op de toetsen"
+
+msgid "Off"
+msgstr "Uit"
