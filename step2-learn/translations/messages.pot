@@ -862,3 +862,162 @@ msgstr ""
 
 msgid "FIND PIANO"
 msgstr ""
+
+msgid "Search"
+msgstr ""
+
+msgid "Genre"
+msgstr ""
+
+msgid "Composer"
+msgstr ""
+
+msgid "Source"
+msgstr ""
+
+msgid "Nothing found"
+msgstr ""
+
+msgid "Unknown"
+msgstr ""
+
+msgid "%d more above"
+msgstr ""
+
+msgid "%d more, the search finds them"
+msgstr ""
+
+msgid "SORTED BY"
+msgstr ""
+
+msgid "Not found"
+msgstr ""
+
+msgid "No connection"
+msgstr ""
+
+msgid "Too big"
+msgstr ""
+
+msgid "Only https addresses"
+msgstr ""
+
+msgid "The server answers with error %d"
+msgstr ""
+
+msgid "The login was refused."
+msgstr ""
+
+msgid "The login was cancelled."
+msgstr ""
+
+msgid "The code is no longer valid."
+msgstr ""
+
+msgid "Public collections of MIDI files and sheet music. Only load what you are allowed to use."
+msgstr ""
+
+msgid "%d loaded"
+msgstr ""
+
+msgid "Searching ..."
+msgstr ""
+
+msgid "Only repositories with songs in them are shown."
+msgstr ""
+
+msgid "1 song"
+msgstr ""
+
+msgid "%d songs"
+msgstr ""
+
+msgid "no licence given"
+msgstr ""
+
+msgid "GitHub answers only so many questions an hour. It goes on at %02d:%02d."
+msgstr ""
+
+msgid "Logged in you may ask much more."
+msgstr ""
+
+msgid "Log in to GitHub"
+msgstr ""
+
+msgid "Log out of GitHub"
+msgstr ""
+
+msgid "Open %s on your phone or PC and type this code there. KeySight can't see or change anything of yours."
+msgstr ""
+
+msgid "There are no songs in it (.mid, .mxl, .musicxml)."
+msgstr ""
+
+msgid "Licence: %s"
+msgstr ""
+
+msgid "Keep"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Remove with %d songs"
+msgstr ""
+
+msgid "Stop"
+msgstr ""
+
+msgid "Load all"
+msgstr ""
+
+msgid "loaded"
+msgstr ""
+
+msgid "Loading %d of %d ..."
+msgstr ""
+
+msgid "%d songs loaded"
+msgstr ""
+
+msgid ", %d can't be read"
+msgstr ""
+
+msgid "Song sources"
+msgstr ""
+
+msgid "On GitHub"
+msgstr ""
+
+msgid "Search GitHub, or type an address"
+msgstr ""
+
+msgid "Search in this source"
+msgstr ""
+
+msgid "Easy melodies, folk songs and themes"
+msgstr ""
+
+msgid "Piano scores, from easy to hard"
+msgstr ""
+
+msgid "Mutopia, for all instruments"
+msgstr ""
+
+msgid "Loaded songs"
+msgstr ""
+
+msgid "SEARCH"
+msgstr ""
+
+msgid "MORE SONGS"
+msgstr ""
+
+msgid "MOVE"
+msgstr ""
+
+msgid "PRESS"
+msgstr ""
+
+msgid "cannot save the file"
+msgstr ""

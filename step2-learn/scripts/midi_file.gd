@@ -9,6 +9,8 @@ extends RefCounted
 ## Pedal: `pedal` is a list of [time_s, pressed_bool] (CC64, threshold 64).
 
 var title := ""
+var composer := ""                   # from a text "Composer: ..." in the file, or the brackets in its name
+var source := ""                     # from a text "Source: ..."
 var path := ""
 var notes: Array[Dictionary] = []   # sorted by start, then pitch
 var pedal: Array = []                # [[t, down], ...]
@@ -42,6 +44,12 @@ static func load_file(file_path: String) -> MidiSong:
 	# Don't show the "01 " prefix (sort number).
 	var rx := RegEx.create_from_string("^\\d+\\s+")
 	s.title = rx.sub(s.title, "")
+	var brackets := RegEx.create_from_string("\\(([^()]*)\\)$").search(s.title)
+	if brackets != null and brackets.get_string(1) != "exercise":
+		s.composer = brackets.get_string(1)
+	if MusicXml.is_score(file_path):
+		MusicXml.read(file_path, s)
+		return s
 	var bytes := FileAccess.get_file_as_bytes(file_path)
 	if bytes.is_empty():
 		s.error = "cannot read the file"
@@ -109,6 +117,12 @@ func _parse_track(b: PackedByteArray, pos: int, end: int, track: int, out: Array
 				var sf := b[mpos]
 				key_sig = sf - 256 if sf > 127 else sf
 				key_minor = b[mpos + 1] == 1
+			elif mtype == 0x01 and tick == 0:
+				var text := b.slice(mpos, mpos + mlen).get_string_from_utf8()
+				if text.begins_with("Composer: "):
+					composer = text.trim_prefix("Composer: ")
+				elif text.begins_with("Source: "):
+					source = text.trim_prefix("Source: ")
 			elif mtype == 0x06:
 				var mark := b.slice(mpos, mpos + mlen).get_string_from_ascii()
 				if mark in ["Short", "Normal"] and tick > 0:
@@ -203,7 +217,7 @@ func _build_notes(events: Array) -> void:
 		n["start"] = ticks_to_seconds(n["start_tick"])
 		n["end"] = maxf(ticks_to_seconds(n["end_tick"]), n["start"] + 0.05)
 		# start_tick/end_tick are kept for the score.
-	notes.sort_custom(func(a, c): return a["start"] < c["start"] if not is_equal_approx(a["start"], c["start"]) else a["pitch"] < c["pitch"])
+	notes.sort_custom(func(a, c): return a["start_tick"] < c["start_tick"] if a["start_tick"] != c["start_tick"] else a["pitch"] < c["pitch"])
 	_assign_hands(track_notes)
 	self.last_tick = last_tick
 	for n in notes:

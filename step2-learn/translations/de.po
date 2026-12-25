@@ -861,3 +861,162 @@ msgstr "KAMERAS"
 
 msgid "FIND PIANO"
 msgstr "KLAVIER SUCHEN"
+
+msgid "Search"
+msgstr "Suchen"
+
+msgid "Genre"
+msgstr "Genre"
+
+msgid "Composer"
+msgstr "Komponist"
+
+msgid "Source"
+msgstr "Quelle"
+
+msgid "Nothing found"
+msgstr "Nichts gefunden"
+
+msgid "Unknown"
+msgstr "Unbekannt"
+
+msgid "%d more above"
+msgstr "%d weitere darüber"
+
+msgid "%d more, the search finds them"
+msgstr "%d weitere, die Suche findet sie"
+
+msgid "SORTED BY"
+msgstr "SORTIERT NACH"
+
+msgid "Not found"
+msgstr "Nicht gefunden"
+
+msgid "No connection"
+msgstr "Keine Verbindung"
+
+msgid "Too big"
+msgstr "Zu groß"
+
+msgid "Only https addresses"
+msgstr "Nur https-Adressen"
+
+msgid "The server answers with error %d"
+msgstr "Der Server antwortet mit Fehler %d"
+
+msgid "The login was refused."
+msgstr "Die Anmeldung wurde abgelehnt."
+
+msgid "The login was cancelled."
+msgstr "Die Anmeldung wurde abgebrochen."
+
+msgid "The code is no longer valid."
+msgstr "Der Code ist nicht mehr gültig."
+
+msgid "Public collections of MIDI files and sheet music. Only load what you are allowed to use."
+msgstr "Öffentliche Sammlungen von MIDI-Dateien und Noten. Lade nur, was du nutzen darfst."
+
+msgid "%d loaded"
+msgstr "%d geladen"
+
+msgid "Searching ..."
+msgstr "Suche läuft ..."
+
+msgid "Only repositories with songs in them are shown."
+msgstr "Es erscheinen nur Repos, in denen Lieder sind."
+
+msgid "1 song"
+msgstr "1 Lied"
+
+msgid "%d songs"
+msgstr "%d Lieder"
+
+msgid "no licence given"
+msgstr "keine Lizenz angegeben"
+
+msgid "GitHub answers only so many questions an hour. It goes on at %02d:%02d."
+msgstr "GitHub beantwortet nur begrenzt viele Anfragen pro Stunde. Weiter geht es um %02d:%02d Uhr."
+
+msgid "Logged in you may ask much more."
+msgstr "Angemeldet darfst du viel mehr."
+
+msgid "Log in to GitHub"
+msgstr "Bei GitHub anmelden"
+
+msgid "Log out of GitHub"
+msgstr "Bei GitHub abmelden"
+
+msgid "Open %s on your phone or PC and type this code there. KeySight can't see or change anything of yours."
+msgstr "Öffne %s auf Handy oder PC und gib dort diesen Code ein. KeySight kann bei dir nichts ändern und nichts Privates sehen."
+
+msgid "There are no songs in it (.mid, .mxl, .musicxml)."
+msgstr "Darin sind keine Lieder (.mid, .mxl, .musicxml)."
+
+msgid "Licence: %s"
+msgstr "Lizenz: %s"
+
+msgid "Keep"
+msgstr "Merken"
+
+msgid "Remove"
+msgstr "Entfernen"
+
+msgid "Remove with %d songs"
+msgstr "Samt %d Liedern entfernen"
+
+msgid "Stop"
+msgstr "Stopp"
+
+msgid "Load all"
+msgstr "Alle laden"
+
+msgid "loaded"
+msgstr "geladen"
+
+msgid "Loading %d of %d ..."
+msgstr "Lade %d von %d ..."
+
+msgid "%d songs loaded"
+msgstr "%d Lieder geladen"
+
+msgid ", %d can't be read"
+msgstr ", %d nicht lesbar"
+
+msgid "Song sources"
+msgstr "Liedquellen"
+
+msgid "On GitHub"
+msgstr "Auf GitHub"
+
+msgid "Search GitHub, or type an address"
+msgstr "GitHub durchsuchen oder Adresse eingeben"
+
+msgid "Search in this source"
+msgstr "In dieser Quelle suchen"
+
+msgid "Easy melodies, folk songs and themes"
+msgstr "Leichte Melodien, Volkslieder und Themen"
+
+msgid "Piano scores, from easy to hard"
+msgstr "Klaviernoten, von leicht bis schwer"
+
+msgid "Mutopia, for all instruments"
+msgstr "Mutopia, für alle Instrumente"
+
+msgid "Loaded songs"
+msgstr "Geladene Lieder"
+
+msgid "SEARCH"
+msgstr "SUCHEN"
+
+msgid "MORE SONGS"
+msgstr "MEHR LIEDER"
+
+msgid "MOVE"
+msgstr "BEWEGEN"
+
+msgid "PRESS"
+msgstr "DRÜCKEN"
+
+msgid "cannot save the file"
+msgstr "Datei lässt sich nicht speichern"

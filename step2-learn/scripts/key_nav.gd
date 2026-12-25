@@ -8,7 +8,7 @@ signal pressed(what: String)
 
 const REPEAT_AFTER := 0.45
 const REPEAT_EVERY := 0.13
-const REPEATS := ["song_back", "song_next", "slower", "faster", "vol_down", "vol_up"]
+const REPEATS := ["song_back", "song_next", "slower", "faster", "vol_down", "vol_up", "focus_back", "focus_next"]
 const PLATE := Color(0.13, 0.15, 0.20, 0.92)
 
 static var PAUSE_KEYS := []      # the two lowest white keys, together: pause a lesson

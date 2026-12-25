@@ -47,8 +47,8 @@ PIECES = {
     "Baroque": [
         (75, "Minuet in G, original (Petzold)"),
         (76, "Minuet in G minor (Petzold)"),
-        (74, "Minuet in F (Bach notebook)"),
-        (79, "Musette in D (Bach notebook)"),
+        (74, "Minuet in F (anonymous)"),
+        (79, "Musette in D (anonymous)"),
         (5, "Prelude in C (Bach)"),
         (4, "Fugue in C (Bach)"),
         (550, "Prelude in C minor (Bach)"),
@@ -275,7 +275,8 @@ def convert(b, title, upbeat=0, bpm=0):
                 n[3] = (84, 66)[h]
 
     name = title.encode()
-    first = [(0, b"\xff\x03" + vlq(len(name)) + name), (0, b"\xff\x58\x04" + sig)]
+    source = b"Source: Mutopia Project"
+    first = [(0, b"\xff\x03" + vlq(len(name)) + name), (0, b"\xff\x01" + vlq(len(source)) + source), (0, b"\xff\x58\x04" + sig)]
     first += [(0, b"\xff\x59\x02" + m[2]) for m in meta if m[1] == 0x59][:1]
     first += [(t, b"\xff\x51\x03" + us.to_bytes(3, "big")) for t, us in tempo]
     notes = sorted(n for h in hands for n in h)

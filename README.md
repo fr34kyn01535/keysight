@@ -96,8 +96,15 @@ godot --headless --path . --export-release "Steam Frame Arm64"
    without a Steam Linux Runtime.
 4. Plug the piano into the headset and start KeySight from your library.
 
-**Your own songs:** put `.mid` files in a `songs/` folder next to `KeySight.arm64`, or in
-`~/.local/share/KeySight/songs/`. A subfolder (`songs/Jazz/`) becomes a category in the menu. Settings, calibration, scores and reports are stored in
+**More songs:** the **+** beside the search field opens the song sources: public git repositories with
+MIDI files or MusicXML. Search GitHub (only repositories with songs in them are shown), or type the address
+of any repository on GitHub, GitLab, Codeberg or another Forgejo / Gitea. KeySight fetches the list of files and then
+only the songs you choose, or all of them if you ask for it. The licence shown is the one the repository states; only load what you
+are allowed to use. GitHub answers 60 questions an hour without a login. A login needs an OAuth app
+(with device flow, no rights): put its client ID into `GITHUB_CLIENT_ID` in `scripts/git_host.gd`.
+
+**Your own songs:** put `.mid`, `.mxl` or `.musicxml` files in a `songs/` folder next to `KeySight.arm64`, or in
+`~/.local/share/KeySight/songs/`. A subfolder (`songs/Jazz/`) becomes a genre in the menu. Settings, calibration, scores and reports are stored in
 `~/.local/share/KeySight/`.
 
 **Keyboards without sound** (MIDI controllers): KeySight plays the piano itself, with samples of the
@@ -110,7 +117,7 @@ with files named `<MIDI note>_<velocity>.oga` replaces the built-in samples.
 | Where | Action |
 |---|---|
 | Controller | Point at the panel and pull the trigger. The stick scrolls the song list. A/X start or pause, B/Y restart. |
-| Menu, middle | Categories and songs. Choosing a song plays its first 15 seconds (switch off with *Song preview*) |
+| Menu, middle | Search field, then the songs by *Genre*, *Composer* or *Source*. Choosing a song plays its first 15 seconds (switch off with *Song preview*) |
 | Menu, right | The chosen song and how to play it: *Arcade* or *Classic*, *Level*, *Length*, *Hands* (both / left / right), *Mode* (wait / play along), *Start* |
 | *Arcade* / *Classic* | Presets for the options below. Arcade: falling notes only, all effects, points, bonus and modifiers. Classic: sheet music, no sparks, no points, no modifiers. Both show how many notes in a row you played without a mistake. |
 | *Level* | *Easy*: only the melody, one note at a time. *Medium*: melody and the lowest notes of the left hand, at most one per beat. *Full*: as written. |
@@ -118,7 +125,7 @@ with files named `<MIDI note>_<velocity>.oga` replaces the built-in samples.
 | Menu, *Modifiers* | A picture for each; point at it to read what it does. *Practice speed* (30-150 % of the song's own tempo), *App plays the other hand* (when you practise one hand), *Fading notes* (they disappear before they reach the keys), *Don't light up the keys*, *Restart on a mistake*, *Repeat the song* |
 | Menu, *Look* | *View* (falling notes / score / both), colours per hand or per note name, note style (neon, solid, outline, glass), *Glow*, *Beams*, *Sparks* for every note you hit, *Random*. The chosen song falls for a moment to show the result. |
 | Menu, *Options* | *Sound* (built-in piano) and its volume, *Passthrough*, *Keys* (how visible the virtual keys are: thin, faint, solid, only the ones that light up, or off), *Follow the piano* (see below), *Calibrate*, *Adjust*, *Hz* (72 / 90 / 120), language, *Diagnostics*, *Finger numbers* (every falling note shows which finger plays it, 1 is the thumb; the app works out a comfortable fingering, your teacher or edition may choose another). Under *Game*: *Allow modifiers*, *Notes in a row*, *Points*, *Bonus meter* (x2, x4 and x8 after 4, 12 and 28 notes without a mistake; a mistake halves it) |
-| Piano only | White keys get a coloured plate and a caption with the current setting. The middle C always is the main thing: *Start*, *Continue*, *Again*. Left of it is what you play (song, hand, speed, level, length, category), right of it how (mode, arcade / classic, one key for each modifier, green = on). *Settings*, far right, shows sound, volume, language and the like on the keys. After a song and while paused there are menu, restart and next song next to the middle C. The two lowest white keys together pause a song (not in songs that use them). Smaller keyboards leave out the outer ones. The middle pedal starts, pauses or restarts. |
+| Piano only | White keys get a coloured plate and a caption with the current setting. The middle C always is the main thing: *Start*, *Continue*, *Again*. Left of it is what you play (song, hand, speed, level, length, group), right of it how (mode, arcade / classic, one key for each modifier, green = on). *Settings*, far right, shows sound, volume, language, search, song sources and the like on the keys. After a song and while paused there are menu, restart and next song next to the middle C. The two lowest white keys together pause a song (not in songs that use them). Smaller keyboards leave out the outer ones. The middle pedal starts, pauses or restarts. |
 | Desktop (testing) | Mouse on the panel, or click a key to play it. Menu: arrow keys and Enter, Page up / down for the song. Lesson: Space, arrow keys (song/tempo), W, H, R, B (-5 s), K, P, Esc |
 
 **Calibration:** press *Calibrate*, hold a controller and use the yellow dot to press real keys one

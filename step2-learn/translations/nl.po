@@ -861,3 +861,162 @@ msgstr "CAMERA'S"
 
 msgid "FIND PIANO"
 msgstr "PIANO ZOEKEN"
+
+msgid "Search"
+msgstr "Zoeken"
+
+msgid "Genre"
+msgstr "Genre"
+
+msgid "Composer"
+msgstr "Componist"
+
+msgid "Source"
+msgstr "Bron"
+
+msgid "Nothing found"
+msgstr "Niets gevonden"
+
+msgid "Unknown"
+msgstr "Onbekend"
+
+msgid "%d more above"
+msgstr "nog %d erboven"
+
+msgid "%d more, the search finds them"
+msgstr "nog %d, zoeken vindt ze"
+
+msgid "SORTED BY"
+msgstr "GEORDEND OP"
+
+msgid "Not found"
+msgstr "Niet gevonden"
+
+msgid "No connection"
+msgstr "Geen verbinding"
+
+msgid "Too big"
+msgstr "Te groot"
+
+msgid "Only https addresses"
+msgstr "Alleen https-adressen"
+
+msgid "The server answers with error %d"
+msgstr "De server antwoordt met fout %d"
+
+msgid "The login was refused."
+msgstr "Het inloggen is geweigerd."
+
+msgid "The login was cancelled."
+msgstr "Het inloggen is afgebroken."
+
+msgid "The code is no longer valid."
+msgstr "De code is niet meer geldig."
+
+msgid "Public collections of MIDI files and sheet music. Only load what you are allowed to use."
+msgstr "Openbare verzamelingen van MIDI-bestanden en bladmuziek. Laad alleen wat je mag gebruiken."
+
+msgid "%d loaded"
+msgstr "%d geladen"
+
+msgid "Searching ..."
+msgstr "Zoeken ..."
+
+msgid "Only repositories with songs in them are shown."
+msgstr "Alleen repo's met liedjes erin worden getoond."
+
+msgid "1 song"
+msgstr "1 liedje"
+
+msgid "%d songs"
+msgstr "%d liedjes"
+
+msgid "no licence given"
+msgstr "geen licentie vermeld"
+
+msgid "GitHub answers only so many questions an hour. It goes on at %02d:%02d."
+msgstr "GitHub beantwoordt maar een beperkt aantal vragen per uur. Het gaat verder om %02d:%02d."
+
+msgid "Logged in you may ask much more."
+msgstr "Ingelogd mag je veel meer."
+
+msgid "Log in to GitHub"
+msgstr "Inloggen bij GitHub"
+
+msgid "Log out of GitHub"
+msgstr "Uitloggen bij GitHub"
+
+msgid "Open %s on your phone or PC and type this code there. KeySight can't see or change anything of yours."
+msgstr "Open %s op je telefoon of pc en typ daar deze code. KeySight kan bij jou niets veranderen en niets privés zien."
+
+msgid "There are no songs in it (.mid, .mxl, .musicxml)."
+msgstr "Er zitten geen liedjes in (.mid, .mxl, .musicxml)."
+
+msgid "Licence: %s"
+msgstr "Licentie: %s"
+
+msgid "Keep"
+msgstr "Bewaren"
+
+msgid "Remove"
+msgstr "Verwijderen"
+
+msgid "Remove with %d songs"
+msgstr "Met %d liedjes weg"
+
+msgid "Stop"
+msgstr "Stop"
+
+msgid "Load all"
+msgstr "Alles laden"
+
+msgid "loaded"
+msgstr "geladen"
+
+msgid "Loading %d of %d ..."
+msgstr "%d van %d laden ..."
+
+msgid "%d songs loaded"
+msgstr "%d liedjes geladen"
+
+msgid ", %d can't be read"
+msgstr ", %d niet leesbaar"
+
+msgid "Song sources"
+msgstr "Liedbronnen"
+
+msgid "On GitHub"
+msgstr "Op GitHub"
+
+msgid "Search GitHub, or type an address"
+msgstr "Doorzoek GitHub of typ een adres"
+
+msgid "Search in this source"
+msgstr "In deze bron zoeken"
+
+msgid "Easy melodies, folk songs and themes"
+msgstr "Makkelijke melodieën, volksliedjes en thema's"
+
+msgid "Piano scores, from easy to hard"
+msgstr "Pianobladmuziek, van makkelijk tot moeilijk"
+
+msgid "Mutopia, for all instruments"
+msgstr "Mutopia, voor alle instrumenten"
+
+msgid "Loaded songs"
+msgstr "Geladen liedjes"
+
+msgid "SEARCH"
+msgstr "ZOEKEN"
+
+msgid "MORE SONGS"
+msgstr "MEER LIEDJES"
+
+msgid "MOVE"
+msgstr "VERPLAATS"
+
+msgid "PRESS"
+msgstr "DRUKKEN"
+
+msgid "cannot save the file"
+msgstr "kan het bestand niet opslaan"

@@ -39,7 +39,6 @@ var hands := {}            # &"left"/&"right" -> XRController3D
 var dots := {}             # hand -> yellow dot
 const MODIFIERS := ["accompany", "fading", "no_hints", "strict", "loop"]
 var mods := {}             # modifier -> on
-var category := ""         # "" = all songs
 var preview_on := true     # play the start of a song when it is chosen
 var _preview_t := INF      # s since the preview began (negative: about to begin)
 var _preview_i := 0
@@ -64,6 +63,9 @@ var world_env: WorldEnvironment
 var songs: Array[String] = []
 var song_meta: Array = []        # [{title, dur, notes, error}]
 var song_index := 0
+var shelf := SongShelf.new()
+const LOADED_SONGS := "Loaded songs"
+var _own_count := 0              # songs that don't come from a song source
 var key_alpha_i := 0
 var ui_state := "menu"
 var calibrating := false
@@ -339,7 +341,7 @@ static func find_songs(dir: String) -> Array[Dictionary]:
 	folders.append_array(DirAccess.get_directories_at(dir))
 	for sub: String in folders:
 		for f in DirAccess.get_files_at(dir.path_join(sub)):
-			if f.get_extension().to_lower() in ["mid", "midi"]:
+			if f.get_extension().to_lower() in GitHost.SONG_FILES:
 				out.append({"path": dir.path_join(sub).path_join(f), "category": sub})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["path"].get_file() < b["path"].get_file())
 	return out
@@ -362,12 +364,40 @@ func _scan_songs() -> void:
 		var read := func(i: int) -> void:
 			var s := MidiSong.load_file(files[i]["path"])
 			song_meta[i] = {"title": s.title, "dur": s.duration, "notes": s.notes.size(), "error": s.error,
-				"category": files[i]["category"] if files[i]["category"] != "" else OWN_SONGS}
+				"genre": files[i]["category"] if files[i]["category"] != "" else OWN_SONGS, "composer": s.composer,
+				"source": OWN_SONGS if not files[i]["path"].begins_with("res://") else (s.source if s.source != "" else "KeySight")}
 		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(read, files.size(), -1, true))
 	for e in files:
 		songs.append(e["path"])
+	_own_count = songs.size()
+	_add_loaded_songs()
 	_log("[songs] %d found; your own .mid in %s" % [songs.size(), OS.get_executable_path().get_base_dir().path_join("songs")])
 	_refresh_song_list()
+
+
+## The songs from song sources come after the others. What is known about them is on the shelf.
+func _add_loaded_songs() -> void:
+	songs.resize(_own_count)
+	song_meta.resize(_own_count)
+	for k: String in shelf.entries:
+		var e: Dictionary = shelf.entries[k]
+		songs.append(SongShelf.DIR.path_join(e["file"].get_file()))
+		song_meta.append({"title": e["title"], "dur": e["dur"], "notes": e["notes"], "error": "", "genre": LOADED_SONGS,
+			"composer": e["composer"], "source": e["source"]})
+
+
+func _on_loaded_songs_changed() -> void:
+	var was := songs[song_index] if song_index < songs.size() else ""
+	_add_loaded_songs()
+	_refresh_song_list()
+	_select_song(maxi(0, songs.find(was)))
+
+
+func _play_loaded(key: String) -> void:
+	_set_state("menu")
+	ui.songs.pad.set_text("")
+	_select_song(maxi(0, songs.find(SongShelf.DIR.path_join(shelf.entries[key]["file"].get_file()))))
+	_start_preview()
 
 
 func _refresh_song_list() -> void:
@@ -378,18 +408,14 @@ func _refresh_song_list() -> void:
 		var m: Dictionary = song_meta[i]
 		var best: float = scores.get_value("best", _score_key(i), -1.0)
 		list.append({"title": m["title"], "dur": PracticeSession._mmss(m["dur"]),
-			"best": ("%d%%" % roundi(best)) if best >= 0 else "", "category": m["category"]})
-	ui.set_songs(list, category)
+			"best": ("%d%%" % roundi(best)) if best >= 0 else "",
+			"genre": m["genre"], "composer": m["composer"], "source": m["source"]})
+	ui.songs.set_songs(list)
 
 
-## The next or previous song of the chosen category.
+## The next or previous song of what the list shows: a group, what was found, or all.
 func _step_song(step: int) -> void:
-	var i := song_index
-	for k in songs.size():
-		i = posmod(i + step, songs.size())
-		if category == "" or song_meta[i]["category"] == category:
-			break
-	_select_song(i)
+	_select_song(ui.songs.neighbour(step))
 	_start_preview()
 
 
@@ -451,13 +477,6 @@ func _show_look() -> void:
 		_start_preview()
 
 
-func _set_category(c: String) -> void:
-	category = c
-	ui.show_category(c)
-	if c != "" and not songs.is_empty() and song_meta[song_index]["category"] != c:
-		_step_song(1)
-
-
 func _start_preview(silent := not preview_on) -> void:
 	_stop_preview()
 	_preview_silent = silent
@@ -501,6 +520,7 @@ func _select_song(i: int) -> void:
 		return
 	song_index = posmod(i, songs.size())
 	var s := MidiSong.load_file(songs[song_index])
+	s.title = song_meta[song_index]["title"]
 	if s.error != "":
 		_log("[song] %s: %s" % [songs[song_index].get_file(), s.error])
 	SongVariant.apply(s, level, length, session.practice_hand)
@@ -810,6 +830,9 @@ func _nav_groups() -> Array:
 		return [["PAUSE", "press both", false, [[KeyNav.PAUSE_KEYS[0], "", "", true], [KeyNav.PAUSE_KEYS[1], "", "", true]]]]
 	if ui_state == "results" and _nav_quiet < 1.5 and not key_nav.keys.values().has("restart"):
 		return []
+	if ui_state == "sources" or ui_state == "menu" and ui.songs.pad.typing:
+		return [["MOVE", "", false, [[-5, "<", "focus_back"], [-4, ">", "focus_next"]]], ["PRESS", "", true, [[0, "", "focus_press"]]],
+			["BACK", "", false, [[4, "", "page_back"]]]]
 	if ui_state == "menu" and _nav_settings:
 		return _nav_setting_groups()
 	# Left of the middle C: what you play. Right of it: how. The same thing is always on the same key.
@@ -831,7 +854,7 @@ func _nav_groups() -> Array:
 		"step":
 			return [["THAT'S RIGHT", "", true, [[0, "", "device_ok"]]]] if _device.get("stage", "") == "known" else []
 		"menu":
-			return [["CATEGORY", category if category != "" else "All", false, [[-21, "", "next_category"]]], length_key, level_key, speed, hand,
+			return [["CATEGORY", ui.songs.group if ui.songs.group != "" else "All", false, [[-21, "", "next_category"]]], length_key, level_key, speed, hand,
 				["SONG", "", false, [[-5, "<", "song_back"], [-4, ">", "song_next"]]], ["START", "", true, [[0, "", "restart"]]],
 				mode, game] + mods_right + [["SETTINGS", "", false, [[25, ">", "settings"]]]]
 		"results":
@@ -848,13 +871,16 @@ func _nav_groups() -> Array:
 func _nav_setting_groups() -> Array:
 	var switch := func(caption: String, on: bool, at: int, what: String) -> Array:
 		return [caption, "on" if on else "off", "on" if on else false, [[at, "", what]]]
-	var out := [["LANGUAGE", "English", false, [[-20, "", "lang"]]],
+	var out := [["SORTED BY", SongList.GROUPINGS.filter(func(g: Array) -> bool: return g[0] == ui.songs.by)[0][1], false, [[-23, "", "group_by"]]],
+		["LANGUAGE", "English", false, [[-20, "", "lang"]]],
 		["KEYS", KEY_ALPHA_NAMES[key_alpha_i], false, [[-16, "", "keys"]]],
 		["VOLUME", "%d%%" % roundi(piano.volume * 100.0), false, [[-12, "-", "vol_down"], [-11, "+", "vol_up"]]],
 		switch.call("SOUND", piano.enabled and piano.available(), -7, "sound"),
+		["SEARCH", "", false, [[-3, "", "search"]]],
 		["BACK", "", true, [[0, "", "settings_back"]]],
 		switch.call("PREVIEW", preview_on, 5, "preview"),
 		switch.call("FINGERS", fingers_on, 9, "fingers")]
+	out.append(["MORE SONGS", "", false, [[25, "", "sources"]]])
 	if xr_active:
 		out.append(switch.call("ROOM", passthrough_on, 13, "pass"))
 		if _can_follow():
@@ -863,13 +889,11 @@ func _nav_setting_groups() -> Array:
 	return out
 
 
-func _next_category() -> void:
-	var names := [""]
-	for m: Dictionary in song_meta:
-		if not m["category"] in names:
-			names.append(m["category"])
-	names.sort()
-	_on_ui("category", names[(names.find(category) + 1) % names.size()])
+## The key for the next group also goes to its first song.
+func _next_group() -> void:
+	ui.songs.next_group()
+	if ui.songs.group != "" and ui.songs.group_of(ui.songs.songs[song_index]) != ui.songs.group:
+		_step_song(1)
 
 
 func _on_key_nav(what: String) -> void:
@@ -877,7 +901,22 @@ func _on_key_nav(what: String) -> void:
 		"settings", "settings_back":
 			_nav_settings = what == "settings"
 			ui._show_tab("options" if _nav_settings else "mods")
-		"next_category": _next_category()
+		"next_category": _next_group()
+		"focus_back", "focus_next": ui.focus_step(1 if what == "focus_next" else -1)
+		"focus_press": ui.focus_press()
+		"search":
+			_nav_settings = false
+			ui.songs.pad.set_typing(true)
+		"page_back":
+			if ui_state == "menu":
+				ui.songs.pad.set_typing(false)
+			elif ui.sources.pad.typing:
+				ui.sources.pad.set_typing(false)
+			else:
+				ui.sources.go_back()
+		"group_by":
+			var ways := SongList.GROUPINGS.map(func(g: Array) -> String: return g[0])
+			ui.songs.set_grouping(ways[(ways.find(ui.songs.by) + 1) % ways.size()])
 		"next_level": _on_ui("level", (level + 1) % 3)
 		"next_length": _on_ui("length", (length + 1) % 3)
 		"vol_up": _on_ui("volume", 0.1)
@@ -964,6 +1003,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k == null or not k.pressed or (k.echo and not k.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]):
 		return
+	var pad := ui.pad()
+	if pad != null and pad.typing:
+		pad.key(k)
+		return
+	if pad != null and k.keycode == KEY_F and k.ctrl_pressed:
+		pad.set_typing(true)
+		return
 	if fine_tune and k.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
 		return   # the arrow keys are used for adjusting then
 	if ui_state != "lesson":
@@ -998,7 +1044,6 @@ func _on_ui(id: String, arg: Variant) -> void:
 			_select_song(int(arg))
 			_start_preview()
 		"step": _step_song(int(arg))
-		"category": _set_category(arg)
 		"look":
 			for k: String in arg:
 				_set_look(k, arg[k])
@@ -1082,6 +1127,9 @@ func _on_ui(id: String, arg: Variant) -> void:
 			_set_state("diag")
 			ui.set_camera_picture(null)
 		"back": _set_state("menu")
+		"sources":
+			_set_state("sources")
+			ui.sources.start()
 		"calib": _start_calibration()
 		"device_edit": _device_step("low")
 		"device_ok": _device_done(PianoDevices.profile(midi.devices[0]))
@@ -1228,6 +1276,10 @@ func _setup_follower() -> void:
 	follower.found.connect(_on_piano_found)
 	follower.state_changed.connect(_on_follower_state)
 	ui.password_entered.connect(_on_password)
+	ui.sources.shelf = shelf
+	ui.sources.songs_changed.connect(_on_loaded_songs_changed)
+	ui.sources.play.connect(_play_loaded)
+	ui.songs.grouped.connect(func(_by: String, _group: String) -> void: _save_settings())
 	add_child(follower)
 	if follow_on and _can_follow():
 		follower.start()
@@ -1628,8 +1680,8 @@ func _update_pointer(delta: float) -> void:
 	screen.pointer_move(active_hit["px"])
 	# Stick = scroll the list.
 	var stick: Vector2 = hands[active].get_vector2("primary")
-	if absf(stick.y) > 0.25 and ui_state == "menu":
-		ui.scroll_songs(-stick.y * 900.0 * delta)
+	if absf(stick.y) > 0.25 and ui_state in ["menu", "sources"]:
+		(ui.songs if ui_state == "menu" else ui.sources).scroll(-stick.y * 900.0 * delta)
 
 
 func _update_hud(force := false) -> void:
@@ -1744,7 +1796,8 @@ func _save_settings() -> void:
 	if _sound_chosen:
 		cfg.set_value("practice", "sound", piano.enabled)
 	cfg.set_value("practice", "volume", piano.volume)
-	cfg.set_value("practice", "category", category)
+	cfg.set_value("practice", "category", ui.songs.group)
+	cfg.set_value("practice", "group_by", ui.songs.by)
 	cfg.set_value("practice", "preview", preview_on)
 	var look := _look()
 	for k: String in look:
@@ -1787,10 +1840,7 @@ func _load_settings() -> void:
 	var look := _look()
 	for k: String in look:
 		_set_look(k, cfg.get_value("look", k, look[k]))
-	category = cfg.get_value("practice", "category", "")
-	if not song_meta.any(func(m: Dictionary) -> bool: return m["category"] == category):
-		category = ""
-	ui.show_category(category)
+	ui.songs.set_grouping(cfg.get_value("practice", "group_by", "genre"), cfg.get_value("practice", "category", ""))
 	for m in MODIFIERS:
 		mods[m] = cfg.get_value("modifiers", m, false)
 	allow_mods = cfg.get_value("game", "modifiers", true)
@@ -1864,6 +1914,15 @@ func _test_state(st: String) -> void:
 				if session.done:
 					break
 			ui.set_calib("Calibrate", CALIB_STEPS, tr("3 points, fit 2.1 mm, width 121.7 cm. A few more keys spread out will be more accurate."), 3, true)
+		"typing":
+			ui.songs.set_grouping("composer")
+			ui.songs.pad.type("bach min")
+			ui.songs.pad.set_typing(true)
+		"sources":
+			_on_ui("sources", null)
+			var at := OS.get_cmdline_user_args().find("--source")
+			if at >= 0:
+				ui.sources._on_submitted(OS.get_cmdline_user_args()[at + 1])
 		"diag":
 			_on_ui("diag", null)
 		"options":

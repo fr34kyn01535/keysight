@@ -22,8 +22,8 @@ Changes: see tools/import_mutopia.py.
 37 Of Foreign Lands and Peoples (Schumann): Mutopia-2006/01/01-354, typeset by Ying-Chun Liu
 38 Minuet in G, original (Petzold): Mutopia-2017/01/19-75, typeset by Allen Garvin
 39 Minuet in G minor (Petzold): Mutopia-2015/08/21-76, typeset by Allen Garvin
-40 Minuet in F (Bach notebook): Mutopia-2013/01/06-74, typeset by Allen Garvin
-41 Musette in D (Bach notebook): Mutopia-2013/01/06-79, typeset by Allen Garvin
+40 Minuet in F (anonymous): Mutopia-2013/01/06-74, typeset by Allen Garvin
+41 Musette in D (anonymous): Mutopia-2013/01/06-79, typeset by Allen Garvin
 42 Prelude in C (Bach): Mutopia-2011/09/12-5, typeset by Tobias Erbsland
 43 Fugue in C (Bach): Mutopia-2013/03/22-4, typeset by Andreas Scherer
 44 Prelude in C minor (Bach): Mutopia-2006/07/02-550, typeset by Davide Castellone

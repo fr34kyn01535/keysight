@@ -30,9 +30,6 @@ var font_regular: FontFile
 var font_bold: FontFile
 
 var _states := {}
-var _song_box: VBoxContainer
-var _song_scroll: ScrollContainer
-var _song_group := ButtonGroup.new()
 var _song_title: Label
 var _song_info: Label
 var _seg := {}             # name -> {value: Button}
@@ -55,7 +52,8 @@ var _game_text: Label
 var _board: ComboBoard
 var _icons: Array[LookIcon] = []
 var _tabs := {}
-var _category_box: HFlowContainer
+var songs: SongList
+var sources: SourcesPage
 var _preview_btn: Button
 var _calib_btn: Button
 var _hud := {}
@@ -84,6 +82,9 @@ func _init() -> void:
 	_build_setup()
 	_build_step()
 	_build_diag()
+	_states["sources"] = _full_panel()
+	sources = SourcesPage.new(self)
+	_states["sources"].add_child(sources)
 	score = ScoreView.new()
 	score.position = Vector2(0, 128 + 12)
 	score.size = Vector2(W, H - 128 - 12)
@@ -102,12 +103,16 @@ func _init() -> void:
 
 # ---------------------------------------------------------------- without a pointer
 
-func _reachable(songs: bool) -> Array[Button]:
+func _reachable(with_songs: bool) -> Array[Button]:
 	var list: Array[Button] = []
 	for b: Button in _states[_state].find_children("*", "Button", true, false):
-		if b.is_visible_in_tree() and not b.disabled and (songs or b.theme_type_variation != "SongRow"):
+		if b.is_visible_in_tree() and not b.disabled and (with_songs or not _in_list(b)):
 			list.append(b)
 	return list
+
+
+func _in_list(b: Button) -> bool:
+	return b.theme_type_variation in [&"SongRow", &"GroupRow"]
 
 
 ## Start with the button you most likely want: Start, Restart, Done ...
@@ -128,14 +133,19 @@ func _has_focus() -> bool:
 func _set_focus(b: Button) -> void:
 	_focus = b
 	_ring.visible = b != null
-	if b != null and b.theme_type_variation == "SongRow":
-		_ensure_visible(b)
+	if b != null and _in_list(b):
+		scroll_to(b)
 	_explain(null)
 
 
-## One button on or back, through the whole panel. Songs have keys of their own.
+## The text field of the page that is shown, or null.
+func pad() -> TypePad:
+	return {"menu": songs.pad, "sources": sources.pad}.get(_state)
+
+
+## One button on or back, through the whole panel. In the menu the songs have keys of their own.
 func focus_step(step: int) -> void:
-	var list := _reachable(false)
+	var list := _reachable(_state != "menu" or songs.pad.typing)
 	if not _has_focus() or not list.has(_focus):
 		_focus_first()
 	else:
@@ -148,14 +158,14 @@ func focus_towards(dir: Vector2) -> void:
 		_focus_first()
 		return
 	var from := _focus.get_global_rect().get_center()
-	var in_songs := _focus.theme_type_variation == "SongRow"
+	var in_songs := _in_list(_focus)
 	var best: Button = null
 	var best_cost := INF
 	for b in _reachable(true):
 		if b == _focus:
 			continue
 		var to := b.get_global_rect().get_center()
-		if b.theme_type_variation == "SongRow" and not (in_songs and dir.x == 0.0) and not _song_scroll.get_global_rect().has_point(to):
+		if _in_list(b) and not (in_songs and dir.x == 0.0) and not _list_of(b).get_global_rect().has_point(to):
 			continue   # scrolled out of sight
 		var along := (to - from).dot(dir)
 		var cost := along + 2.5 * absf((to - from).dot(dir.orthogonal()))
@@ -250,6 +260,12 @@ func _make_theme() -> Theme:
 	t.set_stylebox("hover", "SongRow", _box(Color(1, 1, 1, 0.10), 14, 12, ACCENT, 2))
 	t.set_stylebox("pressed", "SongRow", _box(Color(ACCENT, 0.22), 14, 12, ACCENT, 2))
 	t.set_stylebox("hover_pressed", "SongRow", _box(Color(ACCENT, 0.30), 14, 12, ACCENT, 3))
+	# Heading of a group of songs
+	t.set_type_variation("GroupRow", "Button")
+	t.set_stylebox("normal", "GroupRow", _box(TILE, 14, 12))
+	t.set_stylebox("hover", "GroupRow", _box(Color(1, 1, 1, 0.14), 14, 12, ACCENT, 2))
+	t.set_stylebox("pressed", "GroupRow", _box(Color(1, 1, 1, 0.12), 14, 12))
+	t.set_stylebox("hover_pressed", "GroupRow", _box(Color(1, 1, 1, 0.18), 14, 12, ACCENT, 2))
 	# Labels
 	t.set_type_variation("Logo", "Label")
 	t.set_font("font", "Logo", font_bold)
@@ -350,6 +366,53 @@ func _row(caption: String, content: Control) -> HBoxContainer:
 	return r
 
 
+## `texts`: [[text, size, stretch], ...] side by side on the button.
+func fill_row(b: Button, texts: Array, as_is: bool) -> void:
+	var row := HBoxContainer.new()
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 16
+	row.offset_right = -16
+	row.add_theme_constant_override("separation", 14)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for t: Array in texts:
+		var l := _label(t[0], "" if t[2] > 0.0 else "Muted", t[1])
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		if t[2] > 0.0:
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			l.clip_text = true
+			l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		if as_is:
+			l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		l.visible = t[0] != ""
+		if t[0].ends_with("%"):
+			l.add_theme_color_override("font_color", ACCENT)
+		row.add_child(l)
+	b.add_child(row)
+
+
+func note_label(text: String) -> Label:
+	var l := _label(text, "Muted", 25)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.custom_minimum_size = Vector2(0, 50)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return l
+
+
+func _list_of(b: Control) -> ScrollContainer:
+	var p := b.get_parent()
+	while p != null and not p is ScrollContainer:
+		p = p.get_parent()
+	return p
+
+
+func scroll_to(b: Control) -> void:
+	if is_inside_tree():   # the list gets its height a few frames after it is filled
+		await get_tree().process_frame
+		await get_tree().process_frame
+	if is_instance_valid(b) and b.is_inside_tree():
+		_list_of(b).ensure_control_visible(b)
+
+
 func _spacer(h: int) -> Control:
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(0, h)
@@ -386,19 +449,9 @@ func _build_menu() -> void:
 			_show_tab(arg))
 	_show_tab("mods")
 
-	middle.add_child(_label("SONGS", "Caption"))
-	_category_box = HFlowContainer.new()
-	_category_box.add_theme_constant_override("h_separation", 8)
-	_category_box.add_theme_constant_override("v_separation", 8)
-	middle.add_child(_category_box)
-	_song_scroll = ScrollContainer.new()
-	_song_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_song_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	middle.add_child(_song_scroll)
-	_song_box = VBoxContainer.new()
-	_song_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_song_box.add_theme_constant_override("separation", 4)
-	_song_scroll.add_child(_song_box)
+	songs = SongList.new(self)
+	songs.chosen.connect(func(i: int) -> void: action.emit("song", i))
+	middle.add_child(songs)
 
 	_song_title = _label("-", "H2")
 	_song_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -619,93 +672,10 @@ func _build_options(box: VBoxContainer) -> void:
 	_sound_btn.size_flags_stretch_ratio = 1.6
 
 
-## Shows the songs of one category; "" = all.
-func show_category(category: String) -> void:
-	for b in _song_box.get_children():
-		b.visible = category == "" or b.get_meta("category") == category
-	for b: Button in _category_box.get_children():
-		b.set_pressed_no_signal(b.get_meta("category") == category)
-	_song_scroll.scroll_vertical = 0
-
-
-func _build_categories(list: Array) -> void:
-	for c in _category_box.get_children():
-		_category_box.remove_child(c)
-		c.queue_free()
-	var names := []
-	for s: Dictionary in list:
-		if not s["category"] in names:
-			names.append(s["category"])
-	names.sort()
-	names.push_front("")
-	for c: String in names:
-		var b := _toggle(c if c != "" else "All", "category", c)
-		b.set_meta("category", c)
-		b.add_theme_font_size_override("font_size", 22)
-		_category_box.add_child(b)
-
-
-func set_songs(list: Array, category := "") -> void:
-	_build_categories(list)
-	for c in _song_box.get_children():
-		_song_box.remove_child(c)
-		c.queue_free()
-	for i in list.size():
-		var s: Dictionary = list[i]
-		var b := _button("", "song", i, "SongRow")
-		b.toggle_mode = true
-		b.button_group = _song_group
-		b.custom_minimum_size = Vector2(0, 66)
-		var row := HBoxContainer.new()
-		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		row.offset_left = 16
-		row.offset_right = -16
-		row.add_theme_constant_override("separation", 14)
-		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var t := _label(s["title"], "", 30)
-		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		t.clip_text = true
-		t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		t.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		row.add_child(t)
-		var d := _label(s["dur"], "Muted", 26)
-		d.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		row.add_child(d)
-		var best := _label(s["best"], "", 26)
-		best.visible = s["best"] != ""
-		best.custom_minimum_size = Vector2(80, 0)
-		best.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		best.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		best.add_theme_color_override("font_color", ACCENT if s["best"] != "" else MUTED)
-		row.add_child(best)
-		b.add_child(row)
-		b.set_meta("category", s["category"])
-		_song_box.add_child(b)
-	show_category(category)
-
-
 func set_selected(i: int, title: String, info: String) -> void:
-	_updating = true
-	if i >= 0 and i < _song_box.get_child_count():
-		var b: Button = _song_box.get_child(i)
-		b.button_pressed = true
-		_ensure_visible.call_deferred(b)
+	songs.select(i)
 	_song_title.text = title
 	_song_info.text = info
-	_updating = false
-
-
-func _ensure_visible(b: Control) -> void:
-	if is_inside_tree():   # the list gets its height a few frames after it is filled
-		await get_tree().process_frame
-		await get_tree().process_frame
-	if is_instance_valid(b):
-		_song_scroll.ensure_control_visible(b)
-
-
-func scroll_songs(pixels: float) -> void:
-	_song_scroll.scroll_vertical += int(pixels)
 
 
 func set_options(o: Dictionary) -> void:

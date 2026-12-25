@@ -31,6 +31,9 @@ func _ready() -> void:
 	_test_variants()
 	_test_points()
 	_test_fingering()
+	_test_song_list()
+	_test_music_xml()
+	await _test_sources()
 	print("=== SELF-TEST DONE: %s ===" % ("OK" if failures == 0 else "%d FAILED" % failures))
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -731,6 +734,186 @@ func _test_points() -> void:
 	_check(s.points == 4 * 100 + 8 * 200 + 16 * 400, "points: %d" % s.points)
 	s.note_on(22, 80)
 	_check(s.streak == 0 and s.mult == 4 and s.best_streak == 28, "a mistake halves the bonus, the longest run is kept")
+
+
+func _test_song_list() -> void:
+	print("-- song list")
+	_check(SongList.plain("Dvořák FÜR Fuer") == "dvorak fur fur", "search ignores accents and capitals")
+	var same := ["J. S. Bach (1685-1750)", "Johann Sebastian Bach", "bach", "Bach, 1720"].map(SongList.surname)
+	_check(same.all(func(n: String) -> bool: return n == "Bach") and SongList.surname("Johann Strauss Jr.") == "Strauss", "composers are grouped by surname")
+	var ui := AppUI.new()
+	add_child(ui)
+	var l := ui.songs
+	var list := []
+	for i in 1000:
+		list.append({"title": "Piece %d" % i, "composer": ["Franz Schubert", "Clara Schumann", ""][i % 3], "genre": "Romantic", "source": "A" if i < 10 else "B", "dur": "1:00", "best": ""})
+	l.set_songs(list)
+	l.set_grouping("composer")
+	_check(l.groups() == ["Schubert", "Schumann", "Unknown"], "groups by composer, unknown ones last")
+	l.open_group("Schumann")
+	ui.set_selected(1, "", "")
+	_check(l.neighbour(1) == 4 and l.neighbour(-1) == 997, "next and previous stay in the open group")
+	_check(l._rows.size() == SongList.MAX_ROWS and l._rows.has(1), "a big group shows only part of its songs")
+	ui.set_selected(500, "", "")
+	_check(l.group == "Unknown" or l._rows.has(500), "the chosen song is always among them")
+	l.pad.type("schub 99")
+	_check(l._order == ([99, 399, 699, 990, 993, 996, 999] as Array[int]), "search finds title and composer: %s" % [l._order])
+	l.pad.type("x")
+	_check(l._order.is_empty() and l.neighbour(1) == 500, "nothing found: the song stays")
+	for i in 40:
+		l.pad.erase()
+	_check(l.query == "" and l._rows.has(500), "without a search text the groups are back")
+	l.set_grouping("source")
+	_check(l.group == "B" and l.groups() == ["A", "B"], "grouped by source, open where the song is")
+	l.open_group("B")
+	_check(l.group == "" and l._rows.is_empty() and l.neighbour(1) == 501, "all closed: next goes through every song")
+	ui.free()
+
+
+func _test_sources() -> void:
+	print("-- song sources")
+	var ids := {"https://github.com/a/b.git": "github.com/a/b", "a/b": "github.com/a/b", "github.com/a/b/tree/main/midi": "github.com/a/b",
+		"git@codeberg.org:x/y.git": "codeberg.org/x/y", "https://gitlab.com/g/sub/p/-/tree/main?x=1": "gitlab.com/g/sub/p",
+		"https://git.example.org:8443/x/y/src/branch/main": "git.example.org:8443/x/y", "chopin": "", "a/../b": "", "x.y/z": "", "a/b c": "", "file:///etc/passwd": ""}
+	var wrong := ids.keys().filter(func(a: String) -> bool: return GitHost.parse(a).get("id", "") != ids[a])
+	_check(wrong.is_empty(), "addresses of repositories are understood %s" % [wrong])
+	_check(GitHost.file_url({"kind": "github", "path": "a/b", "branch": "main"}, "x y/#1.mid") == "https://raw.githubusercontent.com/a/b/main/x%20y/%231.mid", "address of a single file")
+	_check(GitHost.title_of("scores/Chopin_-_Nocturne.mxl") == "Chopin - Nocturne" and GitHost.title_of("songs/silent-night/song.mid") == "silent night", "titles from file names")
+	var names := GitHost.names_from({"n": 1, "songs": [{"id": 7.0, "title": "Seven", "composer": null}, {"title": "P", "composer": "C", "path": "m/p.mid"}]}, ["x/7.mid", "x/7_2.mid", "m/p.mid", "q.mid"])
+	_check(names == {"x/7.mid": ["Seven", ""], "x/7_2.mid": ["Seven (2)", ""], "m/p.mid": ["P", "C"]}, "titles from a collection's own list")
+
+	# A stand-in for GitHub.
+	var server := TCPServer.new()
+	server.listen(0, "127.0.0.1")
+	var seen := []
+	var state := {"limit": false, "polls": 0, "on": true}
+	var serve := func() -> void:
+		var open := []
+		while state["on"]:
+			if server.is_connection_available():
+				open.append([server.take_connection(), ""])
+			for c: Array in open.duplicate():
+				c[0].poll()
+				if c[0].get_available_bytes() > 0:
+					c[1] += c[0].get_string(c[0].get_available_bytes())
+				var length := 0
+				if "Content-Length: " in c[1]:
+					length = c[1].get_slice("Content-Length: ", 1).to_int()
+				if not "\r\n\r\n" in c[1] or c[1].get_slice("\r\n\r\n", 1).length() < length:
+					continue
+				seen.append(c[1])
+				var path: String = c[1].get_slice(" ", 1)
+				var code := "200 OK"
+				var extra := ""
+				var body: Variant = {}
+				if path.begins_with("/search"):
+					body = {"total_count": 2, "items": [{"full_name": "a/songs", "default_branch": "main", "pushed_at": str(Time.get_ticks_usec()), "license": {"spdx_id": "CC0-1.0"}, "description": null},
+						{"full_name": "a/program", "default_branch": "main", "pushed_at": str(Time.get_ticks_usec()), "license": null, "description": "no songs"}]}
+				elif path.begins_with("/repos/a/songs/git/trees") or path.begins_with("/repos/a/program/git/trees"):
+					body = {"tree": [{"path": "x/One.mid", "type": "blob", "mode": "100644", "size": 10}, {"path": "link.mid", "type": "blob", "mode": "120000", "size": 10},
+						{"path": "huge.mid", "type": "blob", "mode": "100644", "size": 1 << 30}] if "songs" in path else [{"path": "main.c", "type": "blob", "mode": "100644", "size": 10}]}
+				elif path == "/login/device/code":
+					body = {"device_code": "d", "user_code": "ABCD-1234", "verification_uri": "https://github.com/login/device", "interval": 1, "expires_in": 20}
+				elif path == "/login/oauth/access_token":
+					state["polls"] += 1
+					body = {"error": "authorization_pending"} if state["polls"] < 2 else {"access_token": "secret"}
+				if state["limit"] and not path.begins_with("/login"):
+					code = "403 Forbidden"
+					extra = "X-RateLimit-Remaining: 0\r\nX-RateLimit-Reset: %d\r\n" % (int(Time.get_unix_time_from_system()) + 600)
+				var bytes := JSON.stringify(body).to_utf8_buffer()
+				c[0].put_data(("HTTP/1.1 %s\r\n%sContent-Length: %d\r\nConnection: close\r\n\r\n" % [code, extra, bytes.size()]).to_utf8_buffer() + bytes)
+				c[0].disconnect_from_host()
+				open.erase(c)
+			await get_tree().process_frame
+	serve.call()
+	var ui := AppUI.new()
+	add_child(ui)
+	var page := ui.sources
+	page.shelf = SongShelf.new()
+	page.shelf.entries = {}
+	page.shelf.sources = []
+	ui.show_state("sources")
+	page.start()
+	page.host.logout()
+	page.host.github_api = "http://127.0.0.1:%d" % server.get_local_port()
+	page.host.github_login = page.host.github_api
+	await page.search("chopin")
+	_check(page._box.get_child_count() == 1, "only repositories with songs are shown")
+	_check("q=chopin%20midi" in seen[0] and not "Authorization" in seen[0], "searches without a login")
+	var r: Dictionary = await page.host.open(GitHost.parse("a/songs"), {"kind": "github", "branch": "main", "changed": "x", "licence": "", "text": ""})
+	_check(r["files"].size() == 1 and r["files"][0]["title"] == "One", "no links and no huge files among the songs")
+	var asked := seen.size()
+	await page.host.open(GitHost.parse("a/songs"), {"kind": "github", "branch": "main", "changed": "x", "licence": "", "text": ""})
+	_check(seen.size() == asked, "an unchanged repository is not asked for again")
+	state["limit"] = true
+	await page.search("bach")
+	_check(page._box.get_child_count() == 0 and page.host.limit_until > Time.get_unix_time_from_system() + 500, "GitHub's limit: says until when")
+	state["limit"] = false
+	var codes := []
+	var problem: String = await page.host.login(func(a: String, c: String) -> void: codes.append([a, c]), "client")
+	_check(problem == "" and codes == [["github.com/login/device", "ABCD-1234"]] and page.host.is_logged_in(), "login with a code: %s" % problem)
+	await page.search("bach")
+	_check("Authorization: Bearer secret" in seen[-1], "the login is used for questions to GitHub")
+	asked = seen.size()
+	var elsewhere: Dictionary = await page.host._get_url("http://localhost:%d/x" % server.get_local_port(), 1000)
+	_check(elsewhere["error"] != "" and seen.size() == asked, "only https, except for the stand-in")
+	page.host.logout()
+	_check(not FileAccess.file_exists(GitHost.TOKEN_FILE), "logging out removes the login")
+	state["on"] = false
+
+	# The shelf
+	var repo := {"id": "github.com/a/songs", "path": "a/songs", "licence": "CC0-1.0"}
+	var song_file: String = load("res://scripts/main.gd").find_songs("res://songs")[0]["path"]
+	var e := SongShelf.check(FileAccess.get_file_as_bytes(song_file), "../../evil.mid", repo, "One", "Someone")
+	_check(e["error"] == "" and not "/" in e["file"] and e["notes"] > 0, "a loaded song gets a file name of our own")
+	_check(SongShelf.check("rubbish".to_utf8_buffer(), "b.mid", repo, "", "")["error"] != "", "something that is no song is not kept")
+	page.shelf.add(repo, "../../evil.mid", e)
+	page.shelf.sources.append(repo["id"])
+	page.shelf.save()
+	var again := SongShelf.new()
+	_check(again.count(repo["id"]) == 1 and again.has(repo, "../../evil.mid"), "the shelf is kept")
+	again.remove(repo["id"])
+	_check(again.entries.is_empty() and not FileAccess.file_exists(SongShelf.DIR.path_join(e["file"])), "a source can be removed with its songs")
+	ui.free()
+
+
+func _test_music_xml() -> void:
+	print("-- MusicXML")
+	var note := func(step: String, octave: int, duration: int, staff: int, more := "") -> String:
+		return "<note>%s<pitch><step>%s</step><octave>%d</octave></pitch><duration>%d</duration>%s<staff>%d</staff></note>" % ["<chord/>" if more == "chord" else "", step, octave, duration, more if more.begins_with("<") else "", staff]
+	var xml := "<?xml version='1.0'?><score-partwise><work><work-title>T &amp; T</work-title></work><identification><creator type=\"composer\">Anna Magdalena</creator></identification><part id='P1'>"
+	xml += "<measure number='0'><attributes><divisions>2</divisions><key><fifths>-1</fifths><mode>minor</mode></key><time><beats>3</beats><beat-type>4</beat-type></time><staves>2</staves></attributes><sound tempo='60'/>" + note.call("G", 4, 2, 1) + "</measure>"
+	xml += "<measure number='1'><barline><repeat direction='forward'/></barline>" + note.call("C", 5, 6, 1, "<tie type='start'/>") + note.call("E", 5, 6, 1, "chord") + "<backup><duration>6</duration></backup>" + note.call("C", 3, 4, 2) + "<note><rest/><duration>2</duration><staff>2</staff></note></measure>"
+	xml += "<measure number='2'><barline><ending number='1' type='start'/></barline>" + note.call("C", 5, 2, 1, "<tie type='stop'/>") + note.call("D", 5, 4, 1) + "<barline><ending number='1' type='stop'/><repeat direction='backward'/></barline></measure>"
+	xml += "<measure number='3'><barline><ending number='2' type='start'/></barline>" + note.call("F", 5, 6, 1) + "<barline><ending number='2' type='discontinue'/></barline></measure></part></score-partwise>"
+	var file := "user://test.musicxml"
+	var f := FileAccess.open(file, FileAccess.WRITE)
+	f.store_string(xml)
+	f.close()
+	var s := MidiSong.load_file(file)
+	var got := s.notes.map(func(n: Dictionary) -> Array: return [roundf(n["start"] * 10) / 10, roundf((n["end"] - n["start"]) * 10) / 10, n["pitch"], n["hand"]])
+	# 60 beats a minute; the upbeat ends at the bar line at 3 s
+	_check(got == [[2.0, 1.0, 67, 1], [3.0, 2.0, 48, 0], [3.0, 4.0, 72, 1], [3.0, 3.0, 76, 1], [7.0, 2.0, 74, 1],
+		[9.0, 2.0, 48, 0], [9.0, 3.0, 72, 1], [9.0, 3.0, 76, 1], [12.0, 3.0, 77, 1]], "upbeat, chord, tie, two hands and a repeat with endings %s" % [got])
+	_check(s.key_sig == -1 and s.key_minor and s.time_sig == Vector2i(3, 4) and s.composer == "Anna Magdalena", "key, time signature and composer")
+	_check(MusicXml.info(xml.to_utf8_buffer())["title"] == "T & T", "title")
+	var zip := ZIPPacker.new()
+	zip.open("user://test.mxl")
+	for part: Array in [["META-INF/container.xml", "<container><rootfiles><rootfile full-path=\"deep/score.xml\"/></rootfiles></container>"], ["deep/score.xml", xml]]:
+		zip.start_file(part[0])
+		zip.write_file(part[1].to_utf8_buffer())
+		zip.close_file()
+	zip.close()
+	_check(MidiSong.load_file("user://test.mxl").notes.size() == s.notes.size() and MusicXml.zip_sizes("user://test.mxl")["deep/score.xml"] == xml.to_utf8_buffer().size(), "the same in a zip (.mxl)")
+	var bomb := ZIPPacker.new()
+	bomb.open("user://test.mxl")
+	bomb.start_file("score.xml")
+	var zeros := PackedByteArray()
+	zeros.resize(MusicXml.MAX_BYTES + 1)
+	bomb.write_file(zeros)
+	bomb.close_file()
+	bomb.close()
+	_check(MidiSong.load_file("user://test.mxl").error != "", "a file that unpacks to something huge is refused")
 
 
 func _fingers(pitches: Array, hand: int) -> String:
