@@ -660,6 +660,7 @@ func _set_state(st: String) -> void:
 
 
 func _start_lesson() -> void:
+	ui.clear_timing()
 	if session.notes.is_empty():
 		return
 	session.restart()
@@ -902,6 +903,7 @@ func _on_note_on(note: int, vel: int, _ch: int) -> void:
 	match r["kind"]:
 		"hit":
 			keyboard.set_key(note, true, vel, COLOR_OK)
+			ui.show_timing(r["dt_ms"])
 			highway.burst(note, session.notes[session._active_hits[note]]["hand"], vel, 1.0 + 0.2 * session.mult if show_parts["bonus"] else 1.0)
 			if show_parts["streak"] and highway.sparks and session.streak in [25, 50, 100, 200, 500]:
 				highway.celebrate()
@@ -2029,6 +2031,13 @@ func _test_state(st: String) -> void:
 	match st:
 		"lesson":
 			_start_lesson()
+		"timing":
+			_on_ui("game", "arcade")
+			_on_ui("mode", false)
+			_start_lesson()
+			ui.show_timing(80.0)
+			ui._board._timing_age = 0.2
+			ui._board.set_process(false)
 		"results":
 			_start_lesson()
 			session.set_wait_mode(false)

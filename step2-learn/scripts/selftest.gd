@@ -33,6 +33,7 @@ func _ready() -> void:
 	_test_fingering()
 	_test_song_list()
 	_test_music_xml()
+	_test_timing_popup()
 	_test_difficulty()
 	_test_search_progress()
 	_test_wifi_piano()
@@ -927,6 +928,19 @@ func _test_music_xml() -> void:
 	bomb.close_file()
 	bomb.close()
 	_check(MidiSong.load_file("user://test.mxl").error != "", "a file that unpacks to something huge is refused")
+
+
+func _test_timing_popup() -> void:
+	print("-- too early, perfect, too late")
+	_check([-51.0, -50.0, 0.0, 50.0, 51.0].map(ComboBoard.judge) == [-1, 0, 0, 0, 1], "judged like the points")
+	var b := ComboBoard.new(null)
+	b.show_timing(90.0)
+	b.show_timing(10.0)
+	_check(b._timing == 1, "a chord: the note that was late counts")
+	b._timing_age = 0.3
+	b.show_timing(10.0)
+	_check(b._timing == 0 and b._timing_age == 0.0, "the next note replaces it")
+	b.free()
 
 
 func _test_difficulty() -> void:

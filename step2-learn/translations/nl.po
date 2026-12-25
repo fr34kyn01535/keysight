@@ -1059,3 +1059,9 @@ msgstr "Heel moeilijk"
 
 msgid "Difficulty %d of 10: %s"
 msgstr "Niveau %d van 10: %s"
+
+msgid "Too early"
+msgstr "Te vroeg"
+
+msgid "Too late"
+msgstr "Te laat"

@@ -1059,3 +1059,9 @@ msgstr "Sehr schwer"
 
 msgid "Difficulty %d of 10: %s"
 msgstr "Schwere %d von 10: %s"
+
+msgid "Too early"
+msgstr "Zu früh"
+
+msgid "Too late"
+msgstr "Zu spät"

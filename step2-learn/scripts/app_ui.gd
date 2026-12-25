@@ -50,6 +50,18 @@ var _fingers_btn: Button
 var _part_btns := {}
 var _game_text: Label
 var _board: ComboBoard
+
+
+## How a note was timed; NAN: there is nothing to say about it (wait mode).
+func show_timing(dt_ms: float) -> void:
+	if not is_nan(dt_ms):
+		_board.show_timing(dt_ms)
+
+
+func clear_timing() -> void:
+	_board.clear_timing()
+
+
 var _icons: Array[LookIcon] = []
 var _tabs := {}
 var songs: SongList
