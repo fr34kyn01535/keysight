@@ -13,6 +13,19 @@ const SILENT_DB := -60.0
 ## Names of MIDI controllers without their own sound: sound is on by default.
 const SILENT_KEYBOARDS := ["SL STUDIO"]
 
+## Every note that sounds, also for a phone that plays them; own = pressed on the piano. Velocity 0 ends it.
+signal struck(note: int, velocity: int, own: bool)
+signal silenced
+
+## The headset itself makes the sound.
+var here := true:
+	set(v):
+		here = v
+		if not v:
+			_damp()
+
+var files := {}         # note -> {velocity: path}
+
 var enabled := false:
 	set(v):
 		enabled = v
@@ -48,6 +61,7 @@ func load_samples(dirs: Array) -> int:
 			var stream := AudioStreamOggVorbis.load_from_file(dir.path_join(f))
 			if stream:
 				_samples.get_or_add(int(parts[0]), {})[int(parts[1])] = stream
+				files.get_or_add(int(parts[0]), {})[int(parts[1])] = dir.path_join(f)
 				count += 1
 		if count > 0:
 			break
@@ -100,12 +114,18 @@ func pick(note: int, velocity: int) -> Dictionary:
 
 func note_on(note: int, velocity: int, _channel := 0) -> void:
 	if enabled:
-		play(note, velocity)
+		struck.emit(note, velocity, true)
+		_strike(note, velocity)
 
 
 ## Plays a note even when the sound of your own keys is off.
 func play(note: int, velocity: int) -> void:
-	if not available():
+	struck.emit(note, velocity, false)
+	_strike(note, velocity)
+
+
+func _strike(note: int, velocity: int) -> void:
+	if not here or not available():
 		return
 	for v in _voices:
 		if v["note"] == note:
@@ -117,7 +137,9 @@ func play(note: int, velocity: int) -> void:
 		_voices.append({"id": id, "note": note, "db": p["db"], "held": true, "damped": false})
 
 
-func note_off(note: int, _channel := 0) -> void:
+## Without a channel: a note of the app.
+func note_off(note: int, channel := -1) -> void:
+	struck.emit(note, 0, channel >= 0)
 	for v in _voices:
 		if v["note"] == note:
 			v["held"] = false
@@ -129,6 +151,11 @@ func control_change(controller: int, value: int, _channel := 0) -> void:
 
 
 func stop_all() -> void:
+	silenced.emit()
+	_damp()
+
+
+func _damp() -> void:
 	for v in _voices:
 		v["held"] = false
 		v["damped"] = true

@@ -487,9 +487,6 @@ msgstr "Opties"
 msgid "App plays the other hand"
 msgstr "App speelt de andere hand"
 
-msgid "Fading notes"
-msgstr "Vervagende noten"
-
 msgid "Don't light up the keys"
 msgstr "Toetsen niet verlichten"
 
@@ -555,9 +552,6 @@ msgstr "Willekeurig"
 
 msgid "When you practise one hand, the app plays the notes of the other."
 msgstr "Als je één hand oefent, speelt de app de noten van de andere."
-
-msgid "Notes disappear before they reach the keys."
-msgstr "De noten verdwijnen voordat ze de toetsen bereiken."
 
 msgid "The keys give no help, only the notes do."
 msgstr "De toetsen helpen niet meer, alleen de noten."
@@ -805,9 +799,6 @@ msgstr "TERUG"
 msgid "Other hand"
 msgstr "Andere hand"
 
-msgid "Fading"
-msgstr "Vervagen"
-
 msgid "No hints"
 msgstr "Zonder hints"
 
@@ -1035,3 +1026,6 @@ msgstr "%s is verbonden."
 
 msgid "Plug the piano into an Android phone in the same Wi-Fi. On the phone, open Chrome and type:\n%s:%d\nChrome warns about the page because it comes from KeySight itself: choose Advanced, then Continue.\nOr use a program for RTP-MIDI: address %s, port %d."
 msgstr "Sluit de piano aan op een Android-telefoon in dezelfde wifi. Open daar Chrome en typ:\n%s:%d\nChrome waarschuwt voor de pagina omdat die van KeySight zelf komt: kies Geavanceerd en dan Doorgaan.\nOf gebruik een programma voor RTP-MIDI: adres %s, poort %d."
+
+msgid "Search for more songs on GitHub"
+msgstr "Zoek meer liedjes op GitHub"

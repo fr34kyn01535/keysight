@@ -17,13 +17,13 @@ const ACCENT_DARK := Color("0e2a20")
 const AMBER := Color("ffc145")
 const BAD := Color("ff5a5a")
 
-## id, name, explanation; the picture is LookIcon "mod" with the same index.
+## id, name, explanation, number of the picture (LookIcon "mod"). Picture 1 belongs to "fading",
+## notes that disappear before the keys: the highway can do it, it just isn't offered at the moment.
 const MODIFIERS := [
-	["accompany", "App plays the other hand", "When you practise one hand, the app plays the notes of the other."],
-	["fading", "Fading notes", "Notes disappear before they reach the keys."],
-	["no_hints", "Don't light up the keys", "The keys give no help, only the notes do."],
-	["strict", "Restart on a mistake", "One wrong or missed note and the song starts again."],
-	["loop", "Repeat the song", "At the end the song starts over."],
+	["accompany", "App plays the other hand", "When you practise one hand, the app plays the notes of the other.", 0],
+	["no_hints", "Don't light up the keys", "The keys give no help, only the notes do.", 2],
+	["strict", "Restart on a mistake", "One wrong or missed note and the song starts again.", 3],
+	["loop", "Repeat the song", "At the end the song starts over.", 4],
 ]
 
 var font_regular: FontFile
@@ -551,7 +551,7 @@ func _build_modifiers(box: VBoxContainer) -> void:
 		var m: Array = MODIFIERS[i]
 		var b := _toggle("", "mod", m[0])
 		b.custom_minimum_size = Vector2(156, 112)
-		_add_icon(b, "mod", i, -7)
+		_add_icon(b, "mod", m[3], -7)
 		b.mouse_entered.connect(_explain.bind(b))
 		b.mouse_exited.connect(_explain.bind(null))
 		b.set_meta("explain", [m[1], m[2]])

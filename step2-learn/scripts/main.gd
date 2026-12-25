@@ -37,7 +37,7 @@ var origin: XROrigin3D
 var camera: XRCamera3D
 var hands := {}            # &"left"/&"right" -> XRController3D
 var dots := {}             # hand -> yellow dot
-const MODIFIERS := ["accompany", "fading", "no_hints", "strict", "loop"]
+const MODIFIERS := ["accompany", "no_hints", "strict", "loop"]
 var mods := {}             # modifier -> on
 var preview_on := true     # play the start of a song when it is chosen
 var _preview_t := INF      # s since the preview began (negative: about to begin)
@@ -77,6 +77,10 @@ var _calib_before := Transform3D.IDENTITY
 var _offset := Vector4.ZERO      # x, y (height), z, yaw (degrees)
 var _has_calib := false
 var _check_place := true       # look again whether the keyboard is within reach
+var _front := 20.0               # the panel comes in front of the user if it is further off than this (degrees); <0 = leave it
+var _head_was := Transform3D()   # to see how far a reset of the view moved everything
+var _reset_until := 0            # a reset was announced: it takes effect within this time
+var _keys_placed := false
 var _away := false             # calibrated for another place: shown in front of the user for now
 var _start_msec := 0
 var _hint_notes := {}
@@ -121,10 +125,14 @@ func _ready() -> void:
 	midi.raw_event.connect(_on_raw_midi)
 	wifi.message.connect(midi.network_message)
 	wifi.device.connect(func(device_name: String) -> void:
-		_log("[wifi] piano: %s" % (device_name if device_name != "" else "gone"))
+		_log("[wifi] piano: %s" % (device_name if device_name != "" else "gone, " + wifi.why))
 		midi.set_network_device(device_name)
 		if _wifi_page:
 			_show_wifi())
+	wifi.samples = piano.files
+	wifi.output.connect(func(headset: bool) -> void: piano.here = headset)
+	piano.struck.connect(wifi.pass_note)
+	piano.silenced.connect(wifi.tell.bind("stop"))
 	add_child(wifi)
 	midi.devices_changed.connect(_on_devices_changed)
 	add_child(midi)
@@ -182,7 +190,11 @@ func _setup_xr() -> void:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		_set_passthrough(true)
 		xr.session_focussed.connect(_on_put_on)
-		xr.pose_recentered.connect(_on_put_on)
+		xr.pose_recentered.connect(func() -> void:
+			_log("[place] view reset by the headset")
+			_reset_until = Time.get_ticks_msec() + 1500
+			_front = 5.0
+			_on_put_on())
 	else:
 		print("[KeySight] No OpenXR, desktop mode.")
 
@@ -301,11 +313,82 @@ func _add_pointer(ctrl: XRController3D, hand: StringName) -> void:
 ## be visible, so the keyboard and the panel come to the user instead. The
 ## calibration is kept, and used again as soon as it is within reach.
 func _update_place() -> void:
-	if calibrating or fine_tune:
-		return
 	var head := XRServer.get_tracker(&"head") as XRPositionalTracker
 	var pose := head.get_pose(&"default") if head else null
 	if pose == null or not pose.has_tracking_data:
+		return
+	_check_reset()
+	_place_keys()
+	if _front >= 0.0:
+		_panel_to_front(_front)
+		_front = -1.0
+
+
+## Holding the Steam button turns the room so that ahead is where the user looks. The piano
+## didn't move, so what is known about its place is turned along.
+func _check_reset() -> void:
+	var head := camera.global_transform
+	var was := _head_was
+	_head_was = head
+	if was == Transform3D() or Time.get_ticks_msec() > _reset_until:
+		return
+	var turn := room_turn(was, head)
+	if turn == Transform3D():
+		return
+	_reset_until = 0
+	_front = 5.0
+	_check_place = true
+	if _has_calib:
+		_calib_base = turn * _calib_base
+		_save_calibration()
+	_calib_before = turn * _calib_before
+	keyboard.global_transform = turn * keyboard.global_transform
+	_log("[place] the room moved by %.2f m and %.0f degrees" % [head.origin.distance_to(was.origin), rad_to_deg(turn.basis.get_euler().y)])
+
+
+## How the room moved, if the head jumped from one picture to the next; else the identity.
+static func room_turn(was: Transform3D, now: Transform3D) -> Transform3D:
+	var a := was.basis.orthonormalized()
+	var b := now.basis.orthonormalized()
+	var yaw := (b * a.inverse()).get_euler().y
+	if was.origin.distance_to(now.origin) < 0.08 and absf(yaw) < deg_to_rad(6.0):
+		return Transform3D()
+	var turn := Basis(Vector3.UP, yaw)
+	return Transform3D(turn, now.origin - turn * was.origin)
+
+
+## Upright, facing where this head looks, with the keys at playing height.
+static func ahead_of(head: Transform3D) -> Transform3D:
+	var fwd := -head.basis.z
+	if absf(fwd.y) > 0.9 * fwd.length():     # looking straight down or up: the top of the head tells
+		fwd = head.basis.y * -signf(fwd.y)
+	fwd.y = 0
+	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
+	return Transform3D(Basis.looking_at(fwd, Vector3.UP), head.origin + fwd * 0.45 + Vector3.DOWN * 0.45)
+
+
+const PANEL_AHEAD := Vector3(0, 0.38, -0.30)   # from ahead_of: 75 cm away, its middle just below the eyes
+
+
+## The panel comes to the user; the keys stay on the piano. Back above the keys when a song starts.
+func _panel_to_front(tolerance: float) -> void:
+	_layout_screen()
+	var head := camera.global_transform
+	if is_ahead(head, screen.global_position, tolerance):
+		return
+	screen.top_level = true
+	screen.global_transform = ahead_of(head) * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-5.0)), PANEL_AHEAD)
+	_log("[place] panel in front of the user")
+
+
+static func is_ahead(head: Transform3D, at: Vector3, tolerance: float) -> bool:
+	var to := head.affine_inverse() * at
+	var flat := ahead_of(head).basis.inverse() * (at - head.origin)
+	return to.length() < 1.3 and absf(flat.y) < 0.35 and flat.z < 0.0 and rad_to_deg(absf(atan2(flat.x, -flat.z))) <= tolerance
+
+
+func _place_keys() -> void:
+	if (calibrating or fine_tune) and _keys_placed:   # before that they lie on the floor
 		return
 	if _has_calib and _away and ui_state == "menu" and within_reach(camera.global_position, _calib_base.origin, 0.9):
 		_check_place = true
@@ -317,6 +400,9 @@ func _update_place() -> void:
 		_apply_calibration()
 	else:
 		_place_in_front_of_head()
+	_keys_placed = true
+	if calibrating or fine_tune:
+		_calib_before = keyboard.global_transform
 	_log("[place] %s, head %s, calibrated %s" % ["in front of the head" if _away or not _has_calib else "calibrated", camera.global_position, _calib_base.origin])
 	_refresh_options()
 
@@ -328,14 +414,7 @@ static func within_reach(head: Vector3, kb: Vector3, distance: float) -> bool:
 
 
 func _place_in_front_of_head() -> void:
-	var head := camera.global_transform
-	var fwd := -head.basis.z
-	fwd.y = 0
-	if fwd.length() < 0.01:
-		return
-	fwd = fwd.normalized()
-	var pos := head.origin + fwd * 0.45 + Vector3.DOWN * 0.45
-	keyboard.global_transform = Transform3D(Basis.looking_at(fwd, Vector3.UP), pos)
+	keyboard.global_transform = ahead_of(camera.global_transform)
 
 
 # ---------------------------------------------------------------- songs
@@ -569,6 +648,8 @@ func _set_state(st: String) -> void:
 	_nav_settings = false
 	_paused_by_keys = false
 	ui.show_state(st)
+	if st == "lesson":
+		_layout_screen()
 	highway.visible = st in ["lesson", "menu"] and view_mode != 1
 	highway.clear()
 	ui.set_score_enabled(view_mode != 0)
@@ -652,7 +733,8 @@ func _on_devices_changed(devices: PackedStringArray) -> void:
 	_refresh_diagnostics()
 	_refresh_options()
 	if follower and ui_state in ["menu", "calib"] and calibrator.samples.is_empty() and not fine_tune:   # plugged in later
-		_next_step()
+		if not calibrating or (not devices.is_empty() and not PianoDevices.profile(devices[0]).get("confirmed", false)):
+			_next_step()
 
 
 # ---------------------------------------------------------------- steps after the start
@@ -761,6 +843,8 @@ func _device_done(p: Dictionary) -> void:
 ## The headset was put on (again) or recentred: the system may have begun a new room.
 func _on_put_on() -> void:
 	_check_place = true
+	if _front < 0.0 and ui_state != "lesson":
+		_front = 35.0
 	if follower == null or follower.state == PianoFollower.OFF:
 		return
 	follower.lost()
@@ -839,8 +923,8 @@ func _update_fingers() -> void:
 		finger_numbers.update(session.t, session.cursor())
 
 
-const MOD_IDS := ["accompany", "fading", "no_hints", "strict", "loop"]
-const MOD_SHORT := ["Other hand", "Fading", "No hints", "Strict", "Loop"]
+const MOD_IDS := ["accompany", "no_hints", "strict", "loop"]
+const MOD_SHORT := ["Other hand", "No hints", "Strict", "Loop"]
 var _nav_settings := false      # the piano keys show the settings
 var _nav_quiet := 0.0           # s since a key was played: the last notes of a song must not press anything
 
@@ -1220,6 +1304,7 @@ var screen_tilt := 0.0     # set by the user: extra tilt (degrees)
 ## Places the panel, the same in every view so that it doesn't jump: low like a
 ## music stand, right above the falling notes, leaning back (top away from you).
 func _layout_screen() -> void:
+	screen.top_level = false
 	highway.max_height = NoteHighway.SHORT_HEIGHT
 	var bottom := NoteHighway.SHORT_HEIGHT + 0.03
 	var tilt := -8.0 + screen_tilt
@@ -1616,6 +1701,8 @@ func _process(delta: float) -> void:
 	_update_preview(delta)
 	_nav_quiet += delta
 	key_nav.show_groups(_nav_groups())
+	if wifi.on:
+		wifi.set_sound(piano.enabled, piano.volume, key_nav.keys.keys() if key_nav.visible else [])
 	_update_fingers()
 	_track_hands()
 	_update_pointer(delta)

@@ -98,10 +98,10 @@ godot --headless --path . --export-release "Steam Frame Arm64"
 
 **Piano over Wi-Fi:** the headset has a single USB port. So it can charge while you play, *Options → Piano over Wi-Fi*
 takes the notes from the network. Plug the piano into an Android phone, open the address KeySight shows in Chrome and allow MIDI; no app
-is needed. The page comes from the headset with a certificate of its own, so Chrome warns once. Or use RTP-MIDI (AppleMIDI): built
+is needed. On the phone you also choose where the sound comes from: headset, phone, both or neither. The page comes from the headset with a certificate of its own, so Chrome warns once. Or use RTP-MIDI (AppleMIDI): built
 into macOS, with programs for Windows, Linux and Android; it connects to the headset's address, port 5004.
 
-**More songs:** the **+** beside the search field opens the song sources: public git repositories with
+**More songs:** *Search for more songs on GitHub* below the song list opens the song sources: public git repositories with
 MIDI files or MusicXML. Search GitHub (only repositories with songs in them are shown), or type the address
 of any repository on GitHub, GitLab, Codeberg or another Forgejo / Gitea. KeySight fetches the list of files and then
 only the songs you choose, or all of them if you ask for it. The licence shown is the one the repository states; only load what you
@@ -127,7 +127,7 @@ with files named `<MIDI note>_<velocity>.oga` replaces the built-in samples.
 | *Arcade* / *Classic* | Presets for the options below. Arcade: falling notes only, all effects, points, bonus and modifiers. Classic: sheet music, no sparks, no points, no modifiers. Both show how many notes in a row you played without a mistake. |
 | *Level* | *Easy*: only the melody, one note at a time. *Medium*: melody and the lowest notes of the left hand, at most one per beat. *Full*: as written. |
 | *Length* | *Short*: about the first half, in long pieces the first minute or less. *Normal*. *Long*: twice in a row, long pieces once. *Für Elise* is the whole piece in *Long*; *Normal* is its first part, *Short* the opening. In your own MIDI files the markers `Short` and `Normal` do the same. Every level and length keeps its own best score. |
-| Menu, *Modifiers* | A picture for each; point at it to read what it does. *Practice speed* (30-150 % of the song's own tempo), *App plays the other hand* (when you practise one hand), *Fading notes* (they disappear before they reach the keys), *Don't light up the keys*, *Restart on a mistake*, *Repeat the song* |
+| Menu, *Modifiers* | A picture for each; point at it to read what it does. *Practice speed* (30-150 % of the song's own tempo), *App plays the other hand* (when you practise one hand), *Don't light up the keys*, *Restart on a mistake*, *Repeat the song* |
 | Menu, *Look* | *View* (falling notes / score / both), colours per hand or per note name, note style (neon, solid, outline, glass), *Glow*, *Beams*, *Sparks* for every note you hit, *Random*. The chosen song falls for a moment to show the result. |
 | Menu, *Options* | *Sound* (built-in piano) and its volume, *Passthrough*, *Keys* (how visible the virtual keys are: thin, faint, solid, only the ones that light up, or off), *Follow the piano* (see below), *Calibrate*, *Adjust*, *Hz* (72 / 90 / 120), language, *Diagnostics*, *Finger numbers* (every falling note shows which finger plays it, 1 is the thumb; the app works out a comfortable fingering, your teacher or edition may choose another). Under *Game*: *Allow modifiers*, *Notes in a row*, *Points*, *Bonus meter* (x2, x4 and x8 after 4, 12 and 28 notes without a mistake; a mistake halves it) |
 | Piano only | White keys get a coloured plate and a caption with the current setting. The middle C always is the main thing: *Start*, *Continue*, *Again*. Left of it is what you play (song, hand, speed, level, length, group), right of it how (mode, arcade / classic, one key for each modifier, green = on). *Settings*, far right, shows sound, volume, language, search, song sources and the like on the keys. After a song and while paused there are menu, restart and next song next to the middle C. The two lowest white keys together pause a song (not in songs that use them). Smaller keyboards leave out the outer ones. The middle pedal starts, pauses or restarts. |

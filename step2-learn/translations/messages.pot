@@ -488,9 +488,6 @@ msgstr ""
 msgid "App plays the other hand"
 msgstr ""
 
-msgid "Fading notes"
-msgstr ""
-
 msgid "Don't light up the keys"
 msgstr ""
 
@@ -555,9 +552,6 @@ msgid "Random"
 msgstr ""
 
 msgid "When you practise one hand, the app plays the notes of the other."
-msgstr ""
-
-msgid "Notes disappear before they reach the keys."
 msgstr ""
 
 msgid "The keys give no help, only the notes do."
@@ -806,9 +800,6 @@ msgstr ""
 msgid "Other hand"
 msgstr ""
 
-msgid "Fading"
-msgstr ""
-
 msgid "No hints"
 msgstr ""
 
@@ -1035,4 +1026,7 @@ msgid "%s is connected."
 msgstr ""
 
 msgid "Plug the piano into an Android phone in the same Wi-Fi. On the phone, open Chrome and type:\n%s:%d\nChrome warns about the page because it comes from KeySight itself: choose Advanced, then Continue.\nOr use a program for RTP-MIDI: address %s, port %d."
+msgstr ""
+
+msgid "Search for more songs on GitHub"
 msgstr ""

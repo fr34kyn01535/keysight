@@ -33,9 +33,6 @@ func _init(ui: AppUI) -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	pad = TypePad.new(ui, "Search")
 	add_child(pad)
-	var more := ui._plain_key("+", func() -> void: ui.action.emit("sources", null), true)
-	more.custom_minimum_size = Vector2(58, 58)
-	pad.top.add_child(more)
 	pad.changed.connect(_on_query)
 	_tabs = HBoxContainer.new()
 	_tabs.add_theme_constant_override("separation", 8)
@@ -54,7 +51,13 @@ func _init(ui: AppUI) -> void:
 	_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_box.add_theme_constant_override("separation", 4)
 	_scroll.add_child(_box)
-	pad.opened.connect(func(on: bool) -> void: _tabs.visible = not on)
+	var more := _button("Search for more songs on GitHub", func() -> void: ui.action.emit("sources", null))
+	add_child(more)
+	more.custom_minimum_size = Vector2(0, 50)
+	more.add_theme_font_size_override("font_size", 25)
+	pad.opened.connect(func(on: bool) -> void:
+		_tabs.visible = not on
+		more.visible = not on)
 
 
 func _button(text: String, pressed: Callable) -> Button:

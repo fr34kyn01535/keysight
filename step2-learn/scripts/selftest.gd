@@ -615,6 +615,14 @@ func _test_place() -> void:
 	_check(main.within_reach(Vector3(0, 1.75, 0.5), Vector3(0, 0.75, 0), 1.6), "standing at the piano: calibration is used")
 	_check(not main.within_reach(Vector3(0, 1.2, 0.5), Vector3(0.12, 2.99, -0.23), 1.6), "keyboard far above the head: not used")
 	_check(not main.within_reach(Vector3(4, 1.2, 0), Vector3(0, 0.75, 0), 1.6), "keyboard in another room: not used")
+	var head := Transform3D(Basis(Vector3.UP, 0.7) * Basis(Vector3.RIGHT, -0.4), Vector3(1, 1.2, 2))
+	var ahead: Transform3D = main.ahead_of(head)
+	_check(ahead.basis.y.is_equal_approx(Vector3.UP) and main.is_ahead(head, ahead * main.PANEL_AHEAD, 1.0), "the panel comes upright in front of the user")
+	_check(not main.is_ahead(head, head.origin + head.basis.z, 35.0) and not main.is_ahead(head, ahead * Vector3(0.6, 0.5, -0.2), 35.0), "behind or beside the user: not in front")
+	var room := Transform3D(Basis(Vector3.UP, 1.9), Vector3(0.4, 0.1, -1.3))
+	var piano_at := Transform3D(Basis(Vector3.UP, 0.6), Vector3(1.2, 0.75, 1.6))
+	_check((main.room_turn(head, room * head) * piano_at).is_equal_approx(room * piano_at), "view reset: the keys stay on the piano")
+	_check(main.room_turn(head, head.translated(Vector3(0.01, 0, 0))) == Transform3D(), "an ordinary head movement is no reset")
 
 
 ## No page may need more room than the panel has, in any language.
@@ -953,7 +961,30 @@ func _test_wifi_piano() -> void:
 		w.read_packet(PackedByteArray([0x80, 0x61, (10 + i) >> 8, (10 + i) & 0xFF, 0, 0, 0, 0, 0, 0, 0, 9]) + b, ses)
 		w._session_command(w._data, PackedByteArray([0xFF, 0xFF]) + b, "127.0.0.1", 9)
 	_check(true, "rubbish is survived")
+	var where := []
+	w.output.connect(func(headset: bool) -> void: where.append(headset))
+	var phone := {"state": "socket", "sound": "phone", "name": "SL STUDIO", "out": PackedByteArray()}
+	w._clients.append(phone)
+	w._choose_output()
+	w.pass_note(60, 90, true)
+	w.pass_note(62, 80, false)
+	_check(where == [false] and phone["out"].slice(2).get_string_from_utf8() == "note 62 80", "sound on the phone: only the app's notes are sent, its own keys it plays itself")
+	phone["sound"] = "both"
+	w._choose_output()
+	w._clients.clear()
+	w._choose_output()
+	_check(where == [false, true, true], "without the phone the headset plays again")
 	w.free()
+	var p := PianoSound.new()
+	var out := []
+	p.struck.connect(func(n: int, v: int, own: bool) -> void: out.append([n, v, own]))
+	p.note_on(60, 90, 0)
+	p.enabled = true
+	p.note_on(60, 90, 0)
+	p.play(64, 70)
+	p.note_off(64)
+	_check(out == [[60, 90, true], [64, 70, false], [64, 0, false]], "notes for the phone %s" % [out])
+	p.free()
 	var m := MidiMonitor.new()
 	var notes := []
 	m.note_on.connect(func(n: int, v: int, _c: int) -> void: notes.append([n, v]))

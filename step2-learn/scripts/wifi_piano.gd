@@ -11,6 +11,7 @@ extends Node
 
 signal message(status: int, data1: int, data2: int)
 signal device(name: String)          # "" = gone
+signal output(headset: bool)         # does the headset make the sound (the phone chooses)
 
 const PAGE_PORT := 4700              # plain, sends the browser on to the next one
 const TLS_PORT := 4701
@@ -23,6 +24,8 @@ const MAX_REQUEST := 8192
 var on := false
 var connected := ""                  # name of the piano
 var delay_ms := -1.0
+var samples := {}                    # note -> {velocity: path}, for a phone that plays the piano
+var why := ""                        # why the last one went
 
 var _plain := TCPServer.new()
 var _tls := TCPServer.new()
@@ -34,6 +37,7 @@ var _control := PacketPeerUDP.new()
 var _data := PacketPeerUDP.new()
 var _session := {}                   # the RTP-MIDI partner
 var _ssrc := randi() | 1
+var _sound := ""                     # as last told to the phone
 var _held := {}                      # [channel, note] -> true
 var _pedals := {}                    # [channel, controller] -> value
 
@@ -60,6 +64,7 @@ func stop() -> void:
 	for c in _clients:
 		c["tcp"].disconnect_from_host()
 	_clients.clear()
+	output.emit(true)
 	_plain.stop()
 	_tls.stop()
 	_control.close()
@@ -112,11 +117,16 @@ func _process(_delta: float) -> void:
 		_accept(_tls.take_connection(), true)
 	for c: Dictionary in _clients.duplicate():
 		if not _serve(c):
-			c["tcp"].disconnect_from_host()
-			_clients.erase(c)
-			if c["name"] != "":
-				_choose_name()
+			_drop(c)
 	_rtp()
+
+
+func _drop(c: Dictionary) -> void:
+	c["tcp"].disconnect_from_host()
+	_clients.erase(c)
+	_choose_output()
+	if c["name"] != "":
+		_choose_name()
 
 
 # ---------------------------------------------------------------- the page for the phone
@@ -126,7 +136,8 @@ func _accept(tcp: StreamPeerTCP, encrypted: bool) -> void:
 		tcp.disconnect_from_host()
 		return
 	tcp.set_no_delay(true)
-	var c := {"tcp": tcp, "tls": null, "buf": PackedByteArray(), "state": "request", "since": Time.get_ticks_msec(), "name": ""}
+	var c := {"tcp": tcp, "tls": null, "buf": PackedByteArray(), "state": "request", "since": Time.get_ticks_msec(), "name": "",
+		"out": PackedByteArray(), "files": [], "sound": ""}
 	if encrypted:
 		c["tls"] = StreamPeerTLS.new()
 		if c["tls"].accept_stream(tcp, _options) != OK:
@@ -138,7 +149,9 @@ func _accept(tcp: StreamPeerTCP, encrypted: bool) -> void:
 ## Reads and answers; false when the connection is over.
 func _serve(c: Dictionary) -> bool:
 	if Time.get_ticks_msec() - c["since"] > 10000:   # nothing heard: the page asks every two seconds
+		why = "nothing heard for 10 s"
 		return false
+	why = "closed by the other side"
 	var s: StreamPeer = c["tcp"]
 	c["tcp"].poll()
 	if c["tls"] != null:
@@ -160,10 +173,47 @@ func _serve(c: Dictionary) -> bool:
 			c["since"] = Time.get_ticks_msec()
 	if c["buf"].size() > MAX_REQUEST * 2:
 		return false
+	if not _write(c, s):
+		return false
 	match c["state"]:
 		"request": return _answer(c, s)
 		"socket": return _frames(c, s)
+	if not c["out"].is_empty():
+		return true
 	return Time.get_ticks_msec() - c["since"] < 1000    # "sent": leave it a moment to arrive
+
+
+## A little at a time, so that the picture doesn't stop while the phone loads the piano.
+func _write(c: Dictionary, s: StreamPeer) -> bool:
+	for i in 4:
+		if c["out"].size() < 16384 and not c["files"].is_empty():
+			var f: Array = c["files"].pop_front()          # note, velocity, size, sound
+			var b := FileAccess.get_file_as_bytes(f[2])
+			c["out"] += PackedByteArray([f[0], f[1]]) + _b32(b.size()) + b
+		if c["out"].is_empty():
+			return true
+		var r := s.put_partial_data(c["out"].slice(0, 16384))
+		if r[0] != OK:
+			return false
+		if r[1] == 0:
+			return true
+		c["out"] = c["out"].slice(r[1])
+		c["since"] = Time.get_ticks_msec()
+	return true
+
+
+## The piano for the phone: two of the loudnesses, that is enough there and loads faster.
+func _sample_list() -> Array:
+	var out := []
+	for wanted: int in [85, 54]:
+		for note: int in samples:
+			var best := -1
+			for v: int in samples[note]:
+				if best < 0 or absi(v - wanted) < absi(best - wanted):
+					best = v
+			if not out.any(func(f: Array) -> bool: return f[0] == note and f[1] == best):
+				out.append([note, best, samples[note][best]])
+	return out
 
 
 func _answer(c: Dictionary, s: StreamPeer) -> bool:
@@ -191,7 +241,10 @@ func _answer(c: Dictionary, s: StreamPeer) -> bool:
 		c["state"] = "socket"
 		return true
 	elif path == "/":
-		_reply(s, "200 OK", _page, "Content-Type: text/html; charset=utf-8\r\nPermissions-Policy: midi=(self)\r\n")
+		_reply(s, "200 OK", _page.get_string_from_utf8().replace("lang=\"en\"", "lang=\"%s\"" % TranslationServer.get_locale().left(2)).to_utf8_buffer(), "Content-Type: text/html; charset=utf-8\r\nPermissions-Policy: midi=(self)\r\n")
+	elif path == "/piano":
+		c["files"] = _sample_list()
+		s.put_data("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".to_ascii_buffer())
 	else:
 		_reply(s, "404 Not Found", PackedByteArray(), "")
 	c["state"] = "sent"
@@ -202,7 +255,7 @@ static func _reply(s: StreamPeer, code: String, body: PackedByteArray, headers: 
 	s.put_data(("HTTP/1.1 %s\r\n%sContent-Length: %d\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n" % [code, headers, body.size()]).to_ascii_buffer() + body)
 
 
-## The messages of a web socket: text "name ..." or "ping", or the bytes of one MIDI message.
+## The messages of a web socket: text "name ...", "sound headset|phone|both|off" or "ping", or the bytes of one MIDI message.
 func _frames(c: Dictionary, s: StreamPeer) -> bool:
 	var b: PackedByteArray = c["buf"]
 	while b.size() >= 6:
@@ -220,15 +273,25 @@ func _frames(c: Dictionary, s: StreamPeer) -> bool:
 			1:
 				var text := d.get_string_from_utf8()
 				if text == "ping":
-					s.put_data(PackedByteArray([0x81, 0]))
+					_say(c, "")
 				elif text.begins_with("name "):
 					c["name"] = text.substr(5).strip_edges().left(60)
+					for other: Dictionary in _clients.duplicate():     # it came back before we noticed it was gone
+						if other != c and other["state"] == "socket" and other["name"] == c["name"] and c["name"] != "":
+							_release()
+							other["tcp"].disconnect_from_host()
+							_clients.erase(other)
 					_choose_name()
+				elif text.begins_with("sound "):
+					c["sound"] = text.substr(6)
+					_choose_output()
+					if _sound != "":
+						_say(c, _sound)
 			2:
 				if d.size() >= 2:
 					_emit(d[0], d[1], d[2] if d.size() > 2 else 0)
 			8: return false
-			9: s.put_data(PackedByteArray([0x8A, size]) + d)
+			9: c["out"] += PackedByteArray([0x8A, size]) + d
 	c["buf"] = b
 	return true
 
@@ -262,18 +325,62 @@ func _choose_name() -> void:
 	device.emit(name)
 
 
+## The phone that connected last decides; without one the headset plays.
+func _choose_output() -> void:
+	var where := ""
+	for c in _clients:
+		if c["sound"] != "":
+			where = c["sound"]
+	output.emit(where not in ["phone", "off"])
+
+
+## A line for every phone that makes sound.
+func tell(text: String) -> void:
+	for c in _clients:
+		if c["sound"] in ["phone", "both"]:
+			_say(c, text)
+
+
+static func _say(c: Dictionary, text: String) -> void:
+	var b := text.to_utf8_buffer()
+	if c["state"] == "socket" and c["out"].size() < 65536:
+		c["out"] += (PackedByteArray([0x81, b.size()]) if b.size() < 126 else PackedByteArray([0x81, 126, b.size() >> 8, b.size() & 0xFF])) + b
+
+
+## The keys of a piano at the phone are played there without the way to the headset and back.
+func pass_note(note: int, velocity: int, own: bool) -> void:
+	for c in _clients:
+		if c["sound"] in ["phone", "both"] and not (own and c["name"] != ""):
+			_say(c, "note %d %d" % [note, velocity])
+
+
+## Do the piano's own keys make a sound, how loud, which ones operate the menu, and the language.
+func set_sound(own: bool, volume: float, silent: Array) -> void:
+	var text := "set %d %.2f %s %s" % [int(own), volume, ",".join(silent), TranslationServer.get_locale().left(2)]
+	if text == _sound:
+		return
+	_sound = text
+	for c in _clients:
+		if c["sound"] != "":
+			_say(c, text)
+
+
 ## Nothing may keep sounding when the connection is lost.
 func _gone() -> void:
 	_session = {}
+	_release()
+	if connected != "":
+		connected = ""
+		device.emit("")
+
+
+func _release() -> void:
 	for k: Array in _held.keys():
 		_emit(0x80 | k[0], k[1], 0)
 	for k: Array in _pedals:
 		if k[1] in [64, 66, 67] and _pedals[k] > 0:
 			message.emit(0xB0 | k[0], k[1], 0)
 	_pedals.clear()
-	if connected != "":
-		connected = ""
-		device.emit("")
 
 
 # ---------------------------------------------------------------- RTP-MIDI
